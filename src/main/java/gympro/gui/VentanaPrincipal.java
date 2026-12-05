@@ -245,6 +245,8 @@ public final class VentanaPrincipal extends JFrame
                 return new PanelEntrenadores(gimnasio);
             case Usuario.MODULO_RUTINAS:
                 return new PanelRutinas(gimnasio);
+            case Usuario.MODULO_REPORTES:
+                return new PanelReportes(gimnasio);
             default:
                 return panelPendiente(titulo, "Sprint 4");
         }
