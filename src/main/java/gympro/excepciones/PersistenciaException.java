@@ -17,7 +17,6 @@ public class PersistenciaException extends GimnasioException
 
     public PersistenciaException(String mensaje, Throwable causa)
     {
-        super(mensaje);
-        initCause(causa);
+        super(mensaje, causa);
     }
 }
