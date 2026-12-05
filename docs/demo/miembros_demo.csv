@@ -1,0 +1,8 @@
+tipo;dni;nombres;apellidos;fechaNac;telefono;email;extra1;extra2
+REGULAR;81111111;Ana;Ruiz;1999-02-03;987654321;ana.ruiz@correo.com;;
+ESTUDIANTE;81111112;Luis;Paz;2003-05-10;912345678;luis.paz@unsa.edu.pe;UNSA;20231234
+CORPORATIVO;81111113;Eva;Lima;1990-11-21;;eva.lima@acme.pe;ACME SAC;20123456789
+VIP;81111114;Carlos;Rojas;1995-01-01;;;;
+REGULAR;123;Marta;Quispe;;;;;
+REGULAR;81111116;Jorge;Salas;31-12-1999;;;;
+ESTUDIANTE;81111117;Rosa;Mamani;2004-07-15;;;UCSM;2024555
