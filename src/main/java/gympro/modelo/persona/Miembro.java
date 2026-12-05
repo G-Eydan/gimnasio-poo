@@ -25,7 +25,7 @@ public abstract class Miembro extends Persona implements Descontable, Comparable
     private static final int DIAS_POR_VENCER = 7;
     private static int contador = 0;
 
-    private final String codigo;
+    private String codigo;
     private final ArrayList<Membresia> historialMembresias = new ArrayList<>();
     /** Baja lógica (decisión D6): un miembro dado de baja no se borra, solo queda inactivo. */
     private boolean activo = true;
@@ -201,6 +201,21 @@ public abstract class Miembro extends Persona implements Descontable, Comparable
         }
     }
 
+    /**
+     * Vuelve a poner el código guardado al reconstruir el miembro desde la base de datos
+     * (el constructor siempre genera uno nuevo). Solo lo usa la capa de persistencia.
+     *
+     * @throws IllegalArgumentException si el código no tiene el formato "M" + número
+     */
+    public void restaurarCodigo(String codigo)
+    {
+        if(codigo == null || !codigo.matches("M\\d+"))
+            throw new IllegalArgumentException("Código de miembro inválido: " + codigo);
+        this.codigo = codigo;
+        int numero = Integer.parseInt(codigo.substring(1));
+        if(numero > contador) contador = numero;
+    }
+
     public String getCodigo()
     {
         return codigo;
@@ -239,6 +254,17 @@ public abstract class Miembro extends Persona implements Descontable, Comparable
         if(r == null) throw new IllegalArgumentException("La rutina no puede ser nula");
         Rutina actual = getRutinaActual();
         if(actual != null) actual.archivar();
+        historialRutinas.add(r);
+    }
+
+    /**
+     * Agrega al historial una rutina que ya estaba archivada, sin cambiar la actual
+     * (al cargar los datos desde la base de datos).
+     */
+    public void agregarRutinaArchivada(Rutina r)
+    {
+        if(r == null) throw new IllegalArgumentException("La rutina no puede ser nula");
+        r.archivar();
         historialRutinas.add(r);
     }
 

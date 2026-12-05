@@ -6,6 +6,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.function.Consumer;
 
 import gympro.excepciones.DatosInvalidosException;
 import gympro.excepciones.EntrenadorSinCupoException;
@@ -62,6 +63,9 @@ public class Gimnasio implements Serializable {
     private int contadorMembresias = 0;
     private int contadorPagos = 0;
     private int contadorRutinas = 0;
+
+    /** A quién avisar de cada pago nuevo (archivo binario, BD, comprobante); no se serializa. */
+    private transient Consumer<Pago> oyentePagos;
 
     public Gimnasio(String nombre, String ruc, String direccion) {
         this.nombre = nombre;
@@ -561,6 +565,112 @@ public class Gimnasio implements Serializable {
     public String getDireccion() { return direccion; }
 
     // ==================================================================
+    // Aviso de pagos y restauración de datos (HU-13, HU-14, HU-15)
+    // ==================================================================
+
+    /**
+     * Indica a quién avisar cada vez que se registra un pago nuevo (contratar o renovar),
+     * por ejemplo para escribirlo en {@code pagos.bin}, en la base de datos y generar el
+     * comprobante. Es {@code transient}: no se guarda en el respaldo.
+     *
+     * @param oyente {@code null} para no avisar a nadie
+     */
+    public void setOyentePagos(Consumer<Pago> oyente) {
+        this.oyentePagos = oyente;
+    }
+
+    /**
+     * Reemplaza todos los datos por los de {@code otro} (por ejemplo, al restaurar un respaldo
+     * o cargar desde la base de datos). Se usa en lugar de crear otro objeto porque las
+     * pestañas de la ventana guardan una referencia a este. Los usuarios del sistema se
+     * conservan si {@code otro} no tiene ninguno.
+     */
+    public void reemplazarDatos(Gimnasio otro) {
+        if (otro == null || otro == this) {
+            return;
+        }
+        nombre = otro.nombre;
+        ruc = otro.ruc;
+        direccion = otro.direccion;
+        miembros.clear();
+        miembros.putAll(otro.miembros);
+        planes.clear();
+        planes.addAll(otro.planes);
+        membresias.clear();
+        membresias.addAll(otro.membresias);
+        pagos.clear();
+        pagos.addAll(otro.pagos);
+        entrenadores.clear();
+        entrenadores.putAll(otro.entrenadores);
+        catalogoEjercicios.clear();
+        catalogoEjercicios.addAll(otro.catalogoEjercicios);
+        if (!otro.usuarios.isEmpty()) {
+            usuarios.clear();
+            usuarios.addAll(otro.usuarios);
+        }
+        contadorMembresias = otro.contadorMembresias;
+        contadorPagos = otro.contadorPagos;
+        contadorRutinas = otro.contadorRutinas;
+    }
+
+    /**
+     * Vuelve a agregar una membresía ya guardada con su pago (puede ser {@code null}), sin las
+     * validaciones de contratar: lo usa la carga desde la base de datos. Ajusta los
+     * contadores para que el siguiente código no se repita.
+     */
+    public void restaurarMembresia(Membresia membresia, Pago pago) {
+        if (membresia == null) {
+            return;
+        }
+        if (pago != null) {
+            membresia.setPago(pago);
+            pagos.add(pago);
+            contadorPagos = Math.max(contadorPagos, numeroDeCodigo(pago.getCodigo()));
+        }
+        membresia.actualizarEstado(LocalDate.now());
+        membresias.add(membresia);
+        membresia.getMiembro().agregarMembresia(membresia);
+        contadorMembresias = Math.max(contadorMembresias, numeroDeCodigo(membresia.getCodigo()));
+    }
+
+    /**
+     * Vuelve a agregar una rutina guardada al historial de su miembro (en orden de código).
+     * Si la rutina estaba archivada, la actual del miembro no cambia.
+     */
+    public void restaurarRutina(Rutina rutina) {
+        if (rutina == null || rutina.getMiembro() == null) {
+            return;
+        }
+        Miembro m = rutina.getMiembro();
+        if (rutina.isActiva()) {
+            m.asignarRutina(rutina);
+        } else {
+            m.agregarRutinaArchivada(rutina);
+        }
+        contadorRutinas = Math.max(contadorRutinas, numeroDeCodigo(rutina.getCodigo()));
+    }
+
+    /**
+     * Vuelve a asignar un entrenador a un miembro sin exigir membresía activa (la asignación
+     * ya fue válida cuando se hizo). Lo usa la carga desde la base de datos.
+     *
+     * @throws EntrenadorSinCupoException si el entrenador ya tiene 15 miembros
+     */
+    public void restaurarAsignacion(Miembro miembro, Entrenador entrenador) throws EntrenadorSinCupoException {
+        if (miembro == null || entrenador == null || miembro.getEntrenador() == entrenador) {
+            return;
+        }
+        entrenador.asignarMiembro(miembro);
+        miembro.setEntrenador(entrenador);
+    }
+
+    /** Número de un código como "P0012" o "MB0003" (0 si no tiene dígitos). */
+    private static int numeroDeCodigo(String codigo) {
+        String digitos = codigo == null ? "" : codigo.replaceAll("\\D", "");
+        return digitos.isEmpty() ? 0 : Integer.parseInt(digitos);
+    }
+
+    // ==================================================================
     // Métodos privados de apoyo
     // ==================================================================
 
@@ -578,6 +688,9 @@ public class Gimnasio implements Serializable {
         membresias.add(membresia);
         pagos.add(pago);
         miembro.agregarMembresia(membresia);
+        if (oyentePagos != null) {
+            oyentePagos.accept(pago);
+        }
         return pago;
     }
 
