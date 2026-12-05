@@ -3,6 +3,7 @@ package gympro.gui;
 import gympro.excepciones.DatosInvalidosException;
 import gympro.excepciones.MembresiaActivaException;
 import gympro.excepciones.MiembroNoEncontradoException;
+import gympro.excepciones.PersistenciaException;
 import gympro.modelo.enums.MetodoPago;
 import gympro.modelo.membresia.Pago;
 import gympro.modelo.membresia.Plan;
@@ -10,6 +11,7 @@ import gympro.modelo.membresia.PlanAnual;
 import gympro.modelo.membresia.PlanMensual;
 import gympro.modelo.membresia.PlanTrimestral;
 import gympro.modelo.persona.Miembro;
+import gympro.persistencia.DocumentosTexto;
 import gympro.servicio.Gimnasio;
 
 import javax.swing.BorderFactory;
@@ -123,6 +125,21 @@ public final class PanelPlanesPagos extends JPanel implements Actualizable
     // ------------------------------------------------------------------
     // Contratar / renovar
     // ------------------------------------------------------------------
+
+    /** Guarda el comprobante en reportes/comprobante_Pxxxx.txt (HU-15). */
+    private void guardarComprobante(Pago pago)
+    {
+        try
+        {
+            String ruta = DocumentosTexto.guardarComprobante(pago);
+            txtComprobante.append("\nComprobante guardado en " + ruta + "\n");
+        }
+        catch (PersistenciaException e)
+        {
+            JOptionPane.showMessageDialog(this, "El pago se registró, pero no se pudo guardar el comprobante:\n"
+                    + e.getMessage(), "Comprobante", JOptionPane.WARNING_MESSAGE);
+        }
+    }
 
     private JPanel crearSeccionContratar()
     {
@@ -307,6 +324,7 @@ public final class PanelPlanesPagos extends JPanel implements Actualizable
             txtComprobante.setText(pago.generarComprobante());
             txtComprobante.setCaretPosition(0);
             actualizar();
+            guardarComprobante(pago);
         }
         catch (MembresiaActivaException | MiembroNoEncontradoException | DatosInvalidosException e)
         {
