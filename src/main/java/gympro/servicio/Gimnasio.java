@@ -6,6 +6,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.function.Consumer;
 
 import gympro.excepciones.DatosInvalidosException;
 import gympro.excepciones.EntrenadorSinCupoException;
@@ -62,6 +63,9 @@ public class Gimnasio implements Serializable {
     private int contadorMembresias = 0;
     private int contadorPagos = 0;
     private int contadorRutinas = 0;
+
+    /** A quién avisar de cada pago nuevo (archivo binario, BD); no se serializa. */
+    private transient Consumer<Pago> oyentePagos;
 
     public Gimnasio(String nombre, String ruc, String direccion) {
         this.nombre = nombre;
@@ -550,6 +554,55 @@ public class Gimnasio implements Serializable {
     public ArrayList<Usuario> getUsuarios() { return new ArrayList<>(usuarios); }
 
     // ==================================================================
+    // Aviso de pagos y reemplazo de datos (HU-13)
+    // ==================================================================
+
+    /**
+     * Indica a quién avisar cada vez que se registra un pago nuevo (contratar o renovar),
+     * por ejemplo para escribirlo en {@code pagos.bin} y en la base de datos. Es
+     * {@code transient}: no se guarda en el respaldo.
+     *
+     * @param oyente {@code null} para no avisar a nadie
+     */
+    public void setOyentePagos(Consumer<Pago> oyente) {
+        this.oyentePagos = oyente;
+    }
+
+    /**
+     * Reemplaza todos los datos por los de {@code otro} (por ejemplo, al restaurar un respaldo
+     * o cargar desde la base de datos). Se usa en lugar de crear otro objeto porque las
+     * pestañas de la ventana guardan una referencia a este. Los usuarios del sistema se
+     * conservan si {@code otro} no tiene ninguno.
+     */
+    public void reemplazarDatos(Gimnasio otro) {
+        if (otro == null || otro == this) {
+            return;
+        }
+        nombre = otro.nombre;
+        ruc = otro.ruc;
+        direccion = otro.direccion;
+        miembros.clear();
+        miembros.putAll(otro.miembros);
+        planes.clear();
+        planes.addAll(otro.planes);
+        membresias.clear();
+        membresias.addAll(otro.membresias);
+        pagos.clear();
+        pagos.addAll(otro.pagos);
+        entrenadores.clear();
+        entrenadores.putAll(otro.entrenadores);
+        catalogoEjercicios.clear();
+        catalogoEjercicios.addAll(otro.catalogoEjercicios);
+        if (!otro.usuarios.isEmpty()) {
+            usuarios.clear();
+            usuarios.addAll(otro.usuarios);
+        }
+        contadorMembresias = otro.contadorMembresias;
+        contadorPagos = otro.contadorPagos;
+        contadorRutinas = otro.contadorRutinas;
+    }
+
+    // ==================================================================
     // Consultas (copias defensivas)
     // ==================================================================
 
@@ -578,6 +631,9 @@ public class Gimnasio implements Serializable {
         membresias.add(membresia);
         pagos.add(pago);
         miembro.agregarMembresia(membresia);
+        if (oyentePagos != null) {
+            oyentePagos.accept(pago);
+        }
         return pago;
     }
 

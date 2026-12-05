@@ -176,7 +176,18 @@ public class ArchivoTexto
         String dni = campos[1].trim();
         String nombres = campos[2].trim();
         String apellidos = campos[3].trim();
-        LocalDate fechaNac = campos[4].trim().isEmpty() ? null : LocalDate.parse(campos[4].trim());
+        LocalDate fechaNac = null;
+        if(!campos[4].trim().isEmpty())
+        {
+            try
+            {
+                fechaNac = LocalDate.parse(campos[4].trim());
+            }
+            catch(DateTimeParseException e)
+            {
+                throw new IllegalArgumentException("Fecha de nacimiento inválida '" + campos[4].trim() + "' (use AAAA-MM-DD).");
+            }
+        }
         String telefono = campos[5].trim().isEmpty() ? null : campos[5].trim();
         String email = campos[6].trim().isEmpty() ? null : campos[6].trim();
         String extra1 = (campos.length > 7) ? campos[7].trim() : "";
