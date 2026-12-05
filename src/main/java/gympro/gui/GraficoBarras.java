@@ -180,7 +180,8 @@ public final class GraficoBarras extends JPanel
     {
         if(prefijoValor.isEmpty() && valor == Math.rint(valor)) return String.valueOf((long) valor);
         if(valor >= 10000) return prefijoValor + String.format(Locale.US, "%.1fk", valor / 1000);
-        return prefijoValor + String.format(Locale.US, valor == Math.rint(valor) ? "%.0f" : "%.2f", valor);
+        // En el gráfico se redondea a enteros para que la etiqueta quepa sobre la barra (la tabla da el detalle)
+        return prefijoValor + String.format(Locale.US, valor >= 10 || valor == Math.rint(valor) ? "%.0f" : "%.2f", valor);
     }
 
     /** Siguiente valor "redondo" (1, 2, 2.5 o 5 × 10^n) para que las líneas guía tengan números limpios. */
