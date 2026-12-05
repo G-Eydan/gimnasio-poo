@@ -35,8 +35,7 @@ import java.time.format.DateTimeFormatter;
  *   <li><b>NORTH</b>: {@link JMenuBar} con Archivo, Base de datos y Ayuda, con
  *       mnemónicos (Alt + letra) y Ctrl+Q para salir.</li>
  *   <li><b>CENTER</b>: {@link JTabbedPane} con una pestaña por módulo permitido: Miembros,
- *       Planes y Pagos, Entrenadores y Rutinas tienen su panel; Dashboard y Reportes llegan
- *       en el Sprint 4. Al cambiar de pestaña, el panel {@link Actualizable} recarga sus
+ *       Planes y Pagos, Entrenadores, Rutinas, Dashboard y Reportes (Sprint 4). Al cambiar de pestaña, el panel {@link Actualizable} recarga sus
  *       datos (un miembro registrado en «Miembros» aparece en «Rutinas» sin reiniciar).</li>
  *   <li><b>SOUTH</b>: barra de estado con el usuario y el rol, un área de mensajes
  *       ({@link #mostrarMensaje(String)}) y un reloj que actualiza un {@link Timer}
@@ -245,6 +244,10 @@ public final class VentanaPrincipal extends JFrame
                 return new PanelEntrenadores(gimnasio);
             case Usuario.MODULO_RUTINAS:
                 return new PanelRutinas(gimnasio);
+            case Usuario.MODULO_DASHBOARD:
+                return new PanelDashboard(gimnasio);
+            case Usuario.MODULO_REPORTES:
+                return new PanelReportes(gimnasio);
             default:
                 return panelPendiente(titulo, "Sprint 4");
         }
