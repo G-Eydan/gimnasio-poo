@@ -188,6 +188,19 @@ public abstract class Miembro extends Persona implements Descontable, Comparable
         return EstadoInscripcion.SIN_MEMBRESIA;
     }
 
+    /**
+     * Tras restaurar un respaldo: hace que el siguiente código siga desde el mayor existente.
+     * El contador es estático y no se guarda en el archivo; sin esto se repetiría "M0001".
+     */
+    public static void sincronizarContador(ArrayList<Miembro> miembros)
+    {
+        for(Miembro m : miembros)
+        {
+            int numero = Integer.parseInt(m.codigo.substring(1));
+            if(numero > contador) contador = numero;
+        }
+    }
+
     public String getCodigo()
     {
         return codigo;
