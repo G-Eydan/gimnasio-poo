@@ -235,7 +235,7 @@ public class EntrenadorDAO implements DAO<Entrenador>
     {
         Date sqlFecha = rs.getDate("fecha_nac");
         LocalDate fechaNac = (sqlFecha != null) ? sqlFecha.toLocalDate() : null;
-        return new Entrenador(
+        Entrenador ent = new Entrenador(
                 rs.getString("dni"),
                 rs.getString("nombres"),
                 rs.getString("apellidos"),
@@ -245,5 +245,7 @@ public class EntrenadorDAO implements DAO<Entrenador>
                 rs.getDouble("sueldo_base"),
                 Turno.valueOf(rs.getString("turno"))
         );
+        ent.restaurarCodigo(rs.getString("codigo"));
+        return ent;
     }
 }

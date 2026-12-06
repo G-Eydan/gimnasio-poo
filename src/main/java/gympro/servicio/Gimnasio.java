@@ -561,6 +561,67 @@ public class Gimnasio implements Serializable {
     public String getDireccion() { return direccion; }
 
     // ==================================================================
+    // Restauración desde la base de datos (HU-14)
+    // ==================================================================
+
+    /**
+     * Vuelve a agregar una membresía ya guardada con su pago (puede ser {@code null}), sin las
+     * validaciones de contratar: lo usa la carga desde la base de datos. Ajusta los
+     * contadores para que el siguiente código no se repita.
+     */
+    public void restaurarMembresia(Membresia membresia, Pago pago) {
+        if (membresia == null) {
+            return;
+        }
+        if (pago != null) {
+            membresia.setPago(pago);
+            pagos.add(pago);
+            contadorPagos = Math.max(contadorPagos, numeroDeCodigo(pago.getCodigo()));
+        }
+        membresia.actualizarEstado(LocalDate.now());
+        membresias.add(membresia);
+        membresia.getMiembro().agregarMembresia(membresia);
+        contadorMembresias = Math.max(contadorMembresias, numeroDeCodigo(membresia.getCodigo()));
+    }
+
+    /**
+     * Vuelve a agregar una rutina guardada al historial de su miembro (en orden de código).
+     * Si la rutina estaba archivada, la actual del miembro no cambia.
+     */
+    public void restaurarRutina(Rutina rutina) {
+        if (rutina == null || rutina.getMiembro() == null) {
+            return;
+        }
+        Miembro m = rutina.getMiembro();
+        if (rutina.isActiva()) {
+            m.asignarRutina(rutina);
+        } else {
+            m.agregarRutinaArchivada(rutina);
+        }
+        contadorRutinas = Math.max(contadorRutinas, numeroDeCodigo(rutina.getCodigo()));
+    }
+
+    /**
+     * Vuelve a asignar un entrenador a un miembro sin exigir membresía activa (la asignación
+     * ya fue válida cuando se hizo). Lo usa la carga desde la base de datos.
+     *
+     * @throws EntrenadorSinCupoException si el entrenador ya tiene 15 miembros
+     */
+    public void restaurarAsignacion(Miembro miembro, Entrenador entrenador) throws EntrenadorSinCupoException {
+        if (miembro == null || entrenador == null || miembro.getEntrenador() == entrenador) {
+            return;
+        }
+        entrenador.asignarMiembro(miembro);
+        miembro.setEntrenador(entrenador);
+    }
+
+    /** Número de un código como "P0012" o "MB0003" (0 si no tiene dígitos). */
+    private static int numeroDeCodigo(String codigo) {
+        String digitos = codigo == null ? "" : codigo.replaceAll("\\D", "");
+        return digitos.isEmpty() ? 0 : Integer.parseInt(digitos);
+    }
+
+    // ==================================================================
     // Métodos privados de apoyo
     // ==================================================================
 

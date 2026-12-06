@@ -1,6 +1,7 @@
 package gympro.persistencia;
 
 import gympro.excepciones.PersistenciaException;
+import gympro.modelo.persona.Entrenador;
 import gympro.modelo.persona.Miembro;
 import gympro.servicio.Gimnasio;
 import java.io.BufferedInputStream;
@@ -20,6 +21,7 @@ import java.nio.file.StandardCopyOption;
  *
  * <p>Se guarda primero en un archivo temporal y luego se reemplaza el respaldo, así
  * un fallo a mitad de la escritura no destruye el respaldo anterior. Al cargar, se
+ * sincronizan los contadores de códigos de {@link Miembro} y {@link Entrenador} (son estáticos y no se guardan
  * sincroniza el contador de códigos de {@link Miembro} (es estático y no se guarda
  * en el archivo).</p>
  *
@@ -104,6 +106,7 @@ public class PersistenciaObjetos implements Persistencia
 
             Gimnasio gimnasio = (Gimnasio)leido;
             Miembro.sincronizarContador(gimnasio.listarMiembros());
+            Entrenador.sincronizarContador(gimnasio.listarEntrenadores());
             return gimnasio;
         }
         catch(IOException | ClassNotFoundException e)

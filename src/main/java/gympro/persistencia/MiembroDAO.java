@@ -179,6 +179,7 @@ public class MiembroDAO implements DAO<Miembro>
                     rs.getString("empresa"), rs.getString("ruc"));
             default -> throw new DatosInvalidosException("Tipo de miembro inválido en BD: " + tipo);
         };
+        m.restaurarCodigo(rs.getString("codigo"));
         m.setActivo(rs.getBoolean("activo"));
         return m;
     }
