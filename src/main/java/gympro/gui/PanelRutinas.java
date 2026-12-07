@@ -25,6 +25,8 @@ import javax.swing.JPanel;
 import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
+import javax.swing.JSplitPane;
+import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
@@ -34,24 +36,21 @@ import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * Pestaña «Rutinas» (HU-08 · T4).
+ * Pestaña «Rutinas» (HU-08 · T4 y HU-09).
  *
  * <ul>
- *   <li><b>NORTH</b>: {@link JComboBox} solo con miembros con membresía activa (con su
- *       entrenador y su rutina actual al lado), nombre, {@code JComboBox<Objetivo>} y
- *       botón «Nueva rutina» ({@code gimnasio.crearRutina}).</li>
- *   <li><b>WEST</b>: catálogo en un {@link JList} filtrado por grupo muscular.</li>
- *   <li><b>CENTER</b>: día y cuatro {@link JSpinner} con los límites de RN-09 (el usuario no
- *       puede escribir valores fuera de rango), botones Agregar, Quitar y Ordenar por día,
- *       {@link JTable} con la rutina y {@link JProgressBar} de 0 a {@link Rutina#MAX_EJERCICIOS}.</li>
+ *   <li><b>NORTH</b>: {@link JComboBox} con miembros con membresía activa, nombre,
+ *       {@code JComboBox<Objetivo>} y botón «Nueva rutina».</li>
+ *   <li><b>CENTER</b>: {@link JTabbedPane} con dos pestañas internas:
+ *       <b>Rutina actual</b> (catálogo + editor) e <b>Historial</b> (rutinas del miembro
+ *       con fecha y estado, y detalle de ejercicios de la rutina seleccionada).</li>
  * </ul>
- *
- * <p>«Exportar .txt» (HU-15) y el historial detallado (HU-09) quedan para el
- * Sprint 4.</p>
  *
  * @author I3
  */
@@ -59,6 +58,7 @@ public final class PanelRutinas extends JPanel implements Actualizable
 {
     private static final long serialVersionUID = 1L;
     private static final String TODOS = "Todos";
+    private static final DateTimeFormatter FORMATO_FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private final transient Gimnasio gimnasio;
 
@@ -86,6 +86,13 @@ public final class PanelRutinas extends JPanel implements Actualizable
     private final JButton btnOrdenar = new JButton("Ordenar por día");
     private final JButton btnExportar = new JButton("Exportar rutina");
 
+    // HU-09: Historial de rutinas
+    private final HistorialTableModel modeloHistorial = new HistorialTableModel();
+    private final JTable tablaHistorial = new JTable(modeloHistorial);
+    private final RutinaTableModel modeloDetalleHistorial = new RutinaTableModel();
+    private final JTable tablaDetalleHistorial = new JTable(modeloDetalleHistorial);
+    private final JLabel lblDetalleHistorial = new JLabel("Seleccione una rutina para ver sus ejercicios.");
+
     public PanelRutinas(Gimnasio gimnasio)
     {
         super(new BorderLayout(10, 8));
@@ -93,8 +100,15 @@ public final class PanelRutinas extends JPanel implements Actualizable
         setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
 
         add(crearSeleccionMiembro(), BorderLayout.NORTH);
-        add(crearCatalogo(), BorderLayout.WEST);
-        add(crearRutina(), BorderLayout.CENTER);
+
+        JPanel panelActual = new JPanel(new BorderLayout(10, 8));
+        panelActual.add(crearCatalogo(), BorderLayout.WEST);
+        panelActual.add(crearRutina(), BorderLayout.CENTER);
+
+        JTabbedPane pestanas = new JTabbedPane();
+        pestanas.addTab("Rutina actual", panelActual);
+        pestanas.addTab("Historial", crearHistorial());
+        add(pestanas, BorderLayout.CENTER);
 
         actualizar();
     }
@@ -158,7 +172,7 @@ public final class PanelRutinas extends JPanel implements Actualizable
         return panel;
     }
 
-    /** Muestra el entrenador y la rutina actual del miembro elegido. */
+    /** Muestra el entrenador, la rutina actual y actualiza el historial del miembro elegido. */
     private void mostrarMiembro()
     {
         Miembro m = miembroElegido();
@@ -166,10 +180,12 @@ public final class PanelRutinas extends JPanel implements Actualizable
         {
             lblMiembro.setText("  No hay miembros con membresía activa.");
             mostrarRutina();
+            mostrarHistorial();
             return;
         }
         Rutina r = m.getRutinaActual();
         mostrarRutina();
+        mostrarHistorial();
         lblMiembro.setText(String.format("  Entrenador: %s   ·   Rutina actual: %s   ·   Historial: %d rutina(s)",
                 m.getEntrenador() == null ? "sin asignar" : m.getEntrenador().getNombreCompleto(),
                 r == null ? "ninguna" : r.getCodigo() + " " + r.getNombre() + " (" + r.getObjetivo() + ")",
@@ -187,7 +203,7 @@ public final class PanelRutinas extends JPanel implements Actualizable
         if (rutinaActual() != null)
         {
             int opcion = JOptionPane.showConfirmDialog(this, "La rutina actual de " + m.getNombreCompleto()
-                    + " pasará al historial. ¿Continuar?", "Nueva rutina", JOptionPane.YES_NO_OPTION);
+                                                             + " pasará al historial. ¿Continuar?", "Nueva rutina", JOptionPane.YES_NO_OPTION);
             if (opcion != JOptionPane.YES_OPTION)
             {
                 return;
@@ -243,8 +259,9 @@ public final class PanelRutinas extends JPanel implements Actualizable
             modeloCatalogo.addElement(e);
         }
     }
+
     // ------------------------------------------------------------------
-    // Rutina: agregar, quitar, ordenar
+    // Rutina actual: agregar, quitar, ordenar
     // ------------------------------------------------------------------
 
     private JPanel crearRutina()
@@ -353,6 +370,7 @@ public final class PanelRutinas extends JPanel implements Actualizable
             JOptionPane.showMessageDialog(this, e.getMessage(), "Agregar", JOptionPane.ERROR_MESSAGE);
         }
         mostrarRutina();
+        mostrarHistorial();
     }
 
     private void quitarEjercicio()
@@ -363,6 +381,7 @@ public final class PanelRutinas extends JPanel implements Actualizable
         {
             r.eliminarDetalle(fila);
             mostrarRutina();
+            mostrarHistorial();
         }
     }
 
@@ -373,6 +392,139 @@ public final class PanelRutinas extends JPanel implements Actualizable
         {
             r.ordenarPorDia();
             mostrarRutina();
+            mostrarHistorial();
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // HU-09: Historial de rutinas del miembro
+    // ------------------------------------------------------------------
+
+    private JPanel crearHistorial()
+    {
+        tablaHistorial.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        tablaHistorial.setFillsViewportHeight(true);
+        tablaHistorial.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting())
+            {
+                mostrarDetalleHistorial();
+            }
+        });
+
+        tablaDetalleHistorial.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        tablaDetalleHistorial.setFillsViewportHeight(true);
+
+        JPanel panelLista = new JPanel(new BorderLayout(0, 4));
+        panelLista.setBorder(BorderFactory.createTitledBorder("Rutinas registradas del miembro"));
+        panelLista.add(new JScrollPane(tablaHistorial), BorderLayout.CENTER);
+
+        JPanel panelDetalle = new JPanel(new BorderLayout(0, 4));
+        panelDetalle.setBorder(BorderFactory.createTitledBorder("Ejercicios de la rutina seleccionada"));
+        panelDetalle.add(lblDetalleHistorial, BorderLayout.NORTH);
+        panelDetalle.add(new JScrollPane(tablaDetalleHistorial), BorderLayout.CENTER);
+
+        JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, panelLista, panelDetalle);
+        split.setResizeWeight(0.45);
+        split.setBorder(null);
+
+        JPanel contenedor = new JPanel(new BorderLayout());
+        contenedor.add(split, BorderLayout.CENTER);
+        return contenedor;
+    }
+
+    private void mostrarHistorial()
+    {
+        Miembro m = miembroElegido();
+        if (m == null)
+        {
+            modeloHistorial.setRutinas(List.of());
+            modeloDetalleHistorial.setRutina(null);
+            lblDetalleHistorial.setText("No hay miembro seleccionado.");
+            return;
+        }
+        ArrayList<Rutina> rutinas = m.getHistorialRutinas();
+        modeloHistorial.setRutinas(rutinas);
+        if (rutinas.isEmpty())
+        {
+            modeloDetalleHistorial.setRutina(null);
+            lblDetalleHistorial.setText("Este miembro aún no tiene rutinas registradas.");
+        }
+        else
+        {
+            tablaHistorial.setRowSelectionInterval(rutinas.size() - 1, rutinas.size() - 1);
+            mostrarDetalleHistorial();
+        }
+    }
+
+    private void mostrarDetalleHistorial()
+    {
+        int fila = tablaHistorial.getSelectedRow();
+        Rutina seleccionada = modeloHistorial.getRutinaEn(fila);
+        modeloDetalleHistorial.setRutina(seleccionada);
+        if (seleccionada == null)
+        {
+            lblDetalleHistorial.setText("Seleccione una rutina para ver sus ejercicios.");
+        }
+        else
+        {
+            lblDetalleHistorial.setText(String.format("  %s · %s (%s) · %s · %d ejercicio(s)",
+                    seleccionada.getCodigo(),
+                    seleccionada.getNombre(),
+                    seleccionada.getObjetivo(),
+                    seleccionada.isActiva() ? "Activa" : "Archivada",
+                    seleccionada.getNumDetalles()));
+        }
+    }
+
+    /** Tabla de rutinas del historial: código, nombre, objetivo, fecha, estado y ejercicios. */
+    private static final class HistorialTableModel extends AbstractTableModel
+    {
+        private static final long serialVersionUID = 1L;
+        private static final String[] COLUMNAS = {"Código", "Nombre", "Objetivo", "Fecha", "Estado", "Ejercicios"};
+        private transient List<Rutina> rutinas = List.of();
+
+        void setRutinas(List<Rutina> rutinas)
+        {
+            this.rutinas = (rutinas == null) ? List.of() : new ArrayList<>(rutinas);
+            fireTableDataChanged();
+        }
+
+        Rutina getRutinaEn(int fila)
+        {
+            return (fila >= 0 && fila < rutinas.size()) ? rutinas.get(fila) : null;
+        }
+
+        @Override
+        public int getRowCount()
+        {
+            return rutinas.size();
+        }
+
+        @Override
+        public int getColumnCount()
+        {
+            return COLUMNAS.length;
+        }
+
+        @Override
+        public String getColumnName(int c)
+        {
+            return COLUMNAS[c];
+        }
+
+        @Override
+        public Object getValueAt(int fila, int col)
+        {
+            Rutina r = rutinas.get(fila);
+            return switch (col)
+            {
+                case 0 -> r.getCodigo();
+                case 1 -> r.getNombre();
+                case 2 -> r.getObjetivo();
+                case 3 -> FORMATO_FECHA.format(r.getFechaCreacion());
+                case 4 -> r.isActiva() ? "Activa" : "Archivada";
+                default -> r.getNumDetalles();
+            };
         }
     }
 
