@@ -59,7 +59,7 @@ Resumen del día, que se recalcula cada vez que se abre la pestaña:
 
 ## 4. Miembros
 
-- **Nuevo**: registra un miembro *Regular*, *Estudiante* (universidad y código) o *Corporativo* (empresa y RUC). El DNI debe tener 8 dígitos, el teléfono 9 y el email una `@`.
+- **Nuevo**: registra un miembro *Regular*, *Estudiante* (universidad y código) o *Corporativo* (empresa y RUC). El DNI debe tener 8 dígitos, el teléfono 9 y el email una `@`. El peso (20–300 kg) y la altura (0.5–2.5 m) son opcionales; con ambos, la **ficha** muestra el IMC.
 - **Editar**: cambia los datos (no el DNI ni el tipo).
 - **Dar de baja**: baja lógica; el miembro queda en gris y no se borra.
 - **Ver ficha** (o doble clic): estado, vencimiento, días restantes e historial de membresías.
@@ -128,13 +128,15 @@ Solo para el administrador. Tiene tres secciones:
 Formato del CSV (separado por `;`, con encabezado; la fecha va como `AAAA-MM-DD`):
 
 ```
-tipo;dni;nombres;apellidos;fechaNac;telefono;email;extra1;extra2
-REGULAR;81111111;Ana;Ruiz;1999-02-03;987654321;ana@correo.com;;
-ESTUDIANTE;82222222;Luis;Paz;2003-05-10;;;UNSA;20231234
-CORPORATIVO;83333333;Eva;Lima;;;;ACME SAC;20123456789
+tipo;dni;nombres;apellidos;fechaNac;telefono;email;peso;altura;extra1;extra2
+REGULAR;81111111;Ana;Ruiz;1999-02-03;987654321;ana@correo.com;62.5;1.65;;
+ESTUDIANTE;82222222;Luis;Paz;2003-05-10;;;70;1.78;UNSA;20231234
+CORPORATIVO;83333333;Eva;Lima;;;;;;ACME SAC;20123456789
 ```
 
-En `extra1` y `extra2` van la universidad y el código (estudiante) o la empresa y el RUC (corporativo).
+- `peso` (kg) y `altura` (m) son opcionales: si se dejan vacíos quedan sin registrar. Se acepta punto o coma decimal.
+- En `extra1` y `extra2` van la universidad y el código (estudiante) o la empresa y el RUC (corporativo).
+- También se puede importar el formato anterior, sin peso ni altura (`tipo;dni;nombres;apellidos;fechaNac;telefono;email;extra1;extra2`).
 
 ## 10. Menú Base de datos
 

@@ -385,7 +385,16 @@ public final class PanelMiembros extends JPanel implements Actualizable
         }
         sb.append(String.format("Teléfono    : %s%n", valor(m.getTelefono())));
         sb.append(String.format("Email       : %s%n", valor(m.getEmail())));
-        sb.append(String.format("Estado      : %s%s%n", m.getEstadoInscripcion(), m.isActivo() ? "" : " (DADO DE BAJA)"));
+        if (m.getPeso() > 0 && m.getAltura() > 0)
+        {
+            // RF-07: IMC con el peso y la altura registrados
+            sb.append(String.format("Peso/altura : %.1f kg · %.2f m · IMC %.1f%n", m.getPeso(), m.getAltura(), m.calcularIMC()));
+        }
+        else
+        {
+            sb.append("Peso/altura : sin registrar\n");
+        }
+        sb.append(String.format("Estado     : %s%s%n", m.getEstadoInscripcion(), m.isActivo() ? "" : " (DADO DE BAJA)"));
 
         Membresia vigente = m.getMembresiaVigente();
         if (vigente != null)
