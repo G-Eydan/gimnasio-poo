@@ -674,7 +674,7 @@ Para agregar la línea real, añadir debajo de la línea ideal otra fila `line [
 | S1 | 18 | | | |
 | S2 | 19 | 19 | 19 | PO ausente en la review; aceptación por SM y QA ([acta](actas/Sprint2_Review.md)) |
 | S3 | 19 | 19 | 19 | Aceptación provisional del SM (PO y QA ausentes); tareas de I1 e I3 redistribuidas a I2 por el plan B ([acta](actas/Sprint3_Review.md)) |
-| S4 | 38 | | | Antiguos S4 y S5 unidos; 2 integrantes; línea de corte en 32 |
+| S4 | 38 | 35 | 35 | Antiguos S4 y S5 unidos; 2 integrantes. HT-07 (3) salió del sprint por el cambio en la forma de presentar; aceptación registrada por I2 por encargo del PO ([acta](actas/Sprint4_Review.md)) |
 
 Velocidad promedio = suma de "Aceptado" / número de sprints.
 
