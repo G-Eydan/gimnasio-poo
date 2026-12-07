@@ -54,6 +54,7 @@ public class ConexionBD
                         ? DriverManager.getConnection(URL)
                         : DriverManager.getConnection(URL, USUARIO, CLAVE);
                 inicializarEsquema(conexion);
+                migrarEsquema(conexion);
             }
             return conexion;
         }
@@ -87,6 +88,39 @@ public class ConexionBD
                 {
                     st.execute(sql);
                 }
+            }
+        }
+    }
+
+    /**
+     * Agrega a una base de datos creada con una versión anterior las columnas que el
+     * script crea en las bases nuevas. {@code CREATE TABLE IF NOT EXISTS} no modifica una
+     * tabla que ya existe, así que sin esto un {@code datos/gympro.db} antiguo fallaría
+     * con «no such column: peso».
+     */
+    private void migrarEsquema(Connection conn) throws SQLException
+    {
+        agregarColumnaSiFalta(conn, "miembro", "peso", "DECIMAL(5,2) NOT NULL DEFAULT 0");
+        agregarColumnaSiFalta(conn, "miembro", "altura", "DECIMAL(4,2) NOT NULL DEFAULT 0");
+    }
+
+    private void agregarColumnaSiFalta(Connection conn, String tabla, String columna, String definicion)
+            throws SQLException
+    {
+        try(java.sql.Statement st = conn.createStatement())
+        {
+            boolean existeTabla = false;
+            try(java.sql.ResultSet rs = st.executeQuery("PRAGMA table_info(" + tabla + ")"))
+            {
+                while(rs.next())
+                {
+                    existeTabla = true;
+                    if(columna.equalsIgnoreCase(rs.getString("name"))) return;
+                }
+            }
+            if(existeTabla)
+            {
+                st.execute("ALTER TABLE " + tabla + " ADD COLUMN " + columna + " " + definicion);
             }
         }
     }

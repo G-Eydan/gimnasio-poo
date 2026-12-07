@@ -37,7 +37,7 @@ public class DatosPrueba
     }
 
     /**
-     * Pobla el gimnasio con planes, entrenadores, 20 miembros, 30 pagos en varios meses,
+     * Pobla el gimnasio con planes, entrenadores, 20 miembros, 35 pagos en varios meses,
      * y 5 rutinas con ejercicios, dejando casos activos, por vencer y vencidos.
      */
     public static void cargar(Gimnasio gimnasio)
@@ -135,8 +135,11 @@ public class DatosPrueba
         lista.add(new MiembroCorporativo("70300019", "Ricardo", "Ochoa Franco", LocalDate.of(1990, 10, 9), "983000019", "rochoa@gloria.com.pe", "Gloria S.A.", "20100190797"));
         lista.add(new MiembroCorporativo("70300020", "Elena", "Medina Campos", LocalDate.of(1993, 12, 14), "983000020", "emedina@cerroverde.pe", "Cerro Verde", "20170072465"));
 
-        for(Miembro m : lista)
+        for(int i = 0; i < lista.size(); i++)
         {
+            Miembro m = lista.get(i);
+            m.setPeso(56.0 + (i % 7) * 4.5);
+            m.setAltura(1.58 + (i % 6) * 0.04);
             gimnasio.registrarMiembro(m);
         }
         return lista;
@@ -176,7 +179,6 @@ public class DatosPrueba
             String dni = miembros.get(i).getDni();
             gimnasio.contratarMembresia(dni, "PL-M", metodos[i % metodos.length], hoy.minusMonths(2).minusDays(i - 10));
         }
-        // Total: 20 + 10 + 5 = 35 pagos repartidos en varios meses
     }
 
     private static void asignarEntrenadoresYRutinas(Gimnasio gimnasio, ArrayList<Entrenador> entrenadores,
@@ -214,7 +216,7 @@ public class DatosPrueba
                 .agregarEjercicio(cat.get(2), DiaSemana.MIERCOLES, 5, 5, 90.0, 120)
                 .agregarEjercicio(cat.get(11), DiaSemana.VIERNES, 4, 10, 120.0, 90);
 
-        Rutina r5 = gimnasio.crearRutina(miembros.get(7).getDni(), "Cardio y Core", Objetivo.HIPERTROFIA);
+        Rutina r5 = gimnasio.crearRutina(miembros.get(7).getDni(), "Cardio y Core", Objetivo.PERDIDA_DE_PESO);
         r5.agregarEjercicio(cat.get(14), DiaSemana.MARTES, 3, 15, 0.0, 45)
                 .agregarEjercicio(cat.get(8), DiaSemana.JUEVES, 4, 30, 0.0, 30)
                 .agregarEjercicio(cat.get(12), DiaSemana.SABADO, 3, 12, 10.0, 60);
