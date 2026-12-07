@@ -7,8 +7,8 @@
 '  instalado se usa el motor integrado con -Playout=smetana):
 '    java -jar plantuml.jar -Playout=smetana -tsvg Diagramas_UML/Diagrama_UML_Gimnasio.puml
 '
-'  Actualizado al Sprint 3 (v0.3). Las clases en verde ya están
-'  implementadas; las blancas son el diseño de los próximos sprints.
+'  Versión final (Sprint 4, v1.0). Las clases en verde están
+'  implementadas; las blancas quedaron solo en el diseño.
 ' ============================================================
 skinparam classAttributeIconSize 0
 skinparam packageStyle rectangle
@@ -25,7 +25,7 @@ skinparam package {
   BorderColor #7A9CC6
 }
 hide empty members
-title GymPro - Diagrama de Clases UML (actualizado al Sprint 2, v0.2)
+title GymPro - Diagrama de Clases UML (versión final, v1.0)
 
 ' ======================= ENUMERACIONES =======================
 package "enums (modelo.enums)" as PE #FFF8E7 {
@@ -144,6 +144,10 @@ package "modelo.persona" {
     + getEstadoInscripcion() : EstadoInscripcion
     + getEstadoInscripcion(hoy : LocalDate) : EstadoInscripcion
     + calcularIMC(pesoKg : double, alturaM : double) : double
+    + calcularIMC() : double
+    + getPeso() / setPeso(peso : double) : void
+    + getAltura() / setAltura(altura : double) : void
+    + restaurarCodigo(codigo : String) : void
     + getRol() : String
     + compareTo(o : Miembro) : int
     + {abstract} getTipo() : String
@@ -158,10 +162,11 @@ package "modelo.persona" {
     + asignarRutina(r : Rutina) : void
     + getRutinaActual() : Rutina
     + getHistorialRutinas() : ArrayList<Rutina>
-    .. pendiente (Sprint 4) ..
+    + agregarRutinaArchivada(r : Rutina) : void
+    - peso : double
+    - altura : double
+    .. no implementado ..
     - fechaRegistro : LocalDate
-    - pesoKg : double
-    - alturaM : double
   }
 
   class MiembroRegular #E8F5E9 {
@@ -307,7 +312,7 @@ package "modelo.entrenamiento" {
     - grupoMuscular : GrupoMuscular
     + toString() : String
     + equals(o : Object) : boolean
-    .. pendiente (opcional) ..
+    .. no implementado (opcional) ..
     - codigo : String
     - equipo : String
     - descripcion : String
@@ -355,8 +360,6 @@ package "modelo.entrenamiento" {
     + estaLlena() : boolean
     + archivar() : void
     + isActiva() : boolean
-    .. pendiente (Sprint 5, HU-15) ..
-    + generarTextoImprimible() : String
   }
 }
 
@@ -408,20 +411,32 @@ package "servicio" #F3EEFA {
     + getCatalogoEjercicios() : ArrayList<Ejercicio>
     + getCatalogoEjercicios(g : GrupoMuscular) : ArrayList<Ejercicio>
     + crearRutina(dni : String, nombre : String, obj : Objetivo) : Rutina
+    - oyentePagos : Consumer<Pago> <<transient>>
+    + setOyentePagos(o : Consumer<Pago>) : void
+    + reemplazarDatos(otro : Gimnasio) : void
+    + restaurarMembresia(m : Membresia, p : Pago) : void
+    + restaurarRutina(r : Rutina) : void
+    + restaurarAsignacion(m : Miembro, e : Entrenador) : void
   }
 
-  class ServicioReportes {
+  class ServicioReportes #E8F5E9 {
     - gimnasio : Gimnasio
-    - {static} MESES : String[]
+    + {static} MESES : String[]
+    + {static} TIPOS_PLAN : String[]
+    + {static} DIAS_POR_VENCER : int = 7
     --
-    + ingresosPorPeriodo(desde : LocalDate, hasta : LocalDate) : double
-    + ingresosPorPeriodo(mes : int, anio : int) : double
-    + ingresosMensuales(anio : int) : double[]
+    + pagosEntre(desde : LocalDate, hasta : LocalDate) : ArrayList<Pago>
+    + ingresosEntre(desde : LocalDate, hasta : LocalDate) : double
+    + ingresosDelMes(anio : int, mes : int) : double
+    + ingresosPorMes(anio : int) : double[]
     + matrizIngresos(anio : int) : double[][]
-    + planesMasSolicitados() : HashMap<String, Integer>
-    + rankingPlanes() : ArrayList<String>
-    + rankingEntrenadores() : ArrayList<Entrenador>
-    + resumenGeneral() : String
+    + {static} totalesPorTipo(matriz : double[][]) : double[]
+    + {static} totalFila(fila : double[]) : double
+    + planesMasSolicitados() : LinkedHashMap<String, Integer>
+    + {static} porcentaje(cantidad : int, conteo : Map<String, Integer>) : double
+    + contarMiembrosActivos(hoy : LocalDate) : int
+    + contarPorEstado(e : EstadoInscripcion, hoy : LocalDate) : int
+    + contarPorVencer(hoy : LocalDate) : int
     + generarReporteIngresos(desde : LocalDate, hasta : LocalDate) : String
   }
 }
@@ -468,33 +483,34 @@ package "excepciones" #FBEEEE {
 
 ' ======================= PERSISTENCIA ========================
 package "persistencia" #EEF4FB {
-  interface "DAO<T>" as DAO <<interface>> {
+  interface "DAO<T>" as DAO <<interface>> #E8F5E9 {
     + insertar(obj : T) : boolean
     + actualizar(obj : T) : boolean
     + eliminar(id : String) : boolean
     + buscarPorId(id : String) : T
     + listarTodos() : ArrayList<T>
   }
-  interface Persistencia <<interface>> {
+  interface Persistencia <<interface>> #E8F5E9 {
     + guardar(g : Gimnasio) : void
     + cargar() : Gimnasio
   }
-  class ArchivoTexto {
-    + exportarMiembrosCSV(lista : ArrayList<Miembro>, ruta : String) : void
-    + importarMiembrosCSV(ruta : String) : ArrayList<Miembro>
-    + escribirTexto(contenido : String, ruta : String) : void
+  class ArchivoTexto #E8F5E9 {
+    + {static} exportarMiembrosCSV(lista : ArrayList<Miembro>, ruta : String) : void
+    + {static} importarMiembrosCSV(ruta : String, errores : List<String>) : ArrayList<Miembro>
+    + {static} escribirTexto(contenido : String, ruta : String) : void
   }
-  class ArchivoBinario {
+  class ArchivoBinario #E8F5E9 {
     - ruta : String
     + registrarPago(p : Pago) : void
     + leerPagos() : ArrayList<String>
   }
-  class PersistenciaObjetos {
+  class PersistenciaObjetos #E8F5E9 {
     - ruta : String
+    + existeRespaldo() : boolean
     + guardar(g : Gimnasio) : void
     + cargar() : Gimnasio
   }
-  class ConexionBD <<Singleton>> {
+  class ConexionBD <<Singleton>> #E8F5E9 {
     - {static} instancia : ConexionBD
     - {static} URL : String
     - {static} USUARIO : String
@@ -503,18 +519,42 @@ package "persistencia" #EEF4FB {
     - ConexionBD()
     + {static} getInstancia() : ConexionBD
     + getConexion() : Connection
+    - inicializarEsquema(c : Connection) : void
+    - migrarEsquema(c : Connection) : void
     + cerrar() : void
   }
-  class MiembroDAO
-  class EntrenadorDAO
-  class PlanDAO
-  class MembresiaDAO
-  class PagoDAO
-  class RutinaDAO
-  class EjercicioDAO
-  class PersistenciaBD {
+  class MiembroDAO #E8F5E9
+  class EntrenadorDAO #E8F5E9
+  class PlanDAO #E8F5E9
+  class MembresiaDAO #E8F5E9
+  class PagoDAO #E8F5E9
+  class RutinaDAO #E8F5E9
+  class EjercicioDAO #E8F5E9
+  class PersistenciaBD #E8F5E9 {
     + guardar(g : Gimnasio) : void
     + cargar() : Gimnasio
+    + registrarContratacionConPago(m : Membresia, p : Pago) : void <<transacción>>
+    + estaVacia() : boolean
+  }
+  class GestorDatos #E8F5E9 {
+    - bd : PersistenciaBD
+    - respaldo : PersistenciaObjetos
+    - archivoPagos : ArchivoBinario
+    - conectado : boolean
+    + cargarAlIniciar() : Gimnasio
+    + guardarTodo(g : Gimnasio) : String
+    + registrarPago(p : Pago) : void
+    + conectar() : boolean
+    + desconectar() : void
+    + sincronizarBD(g : Gimnasio) : void
+    + cargarDesdeBD() : Gimnasio
+    + isConectado() : boolean
+  }
+  class DocumentosTexto <<final>> #E8F5E9 {
+    + {static} CARPETA : String = "reportes"
+    + {static} guardarComprobante(p : Pago) : String
+    + {static} guardarRutina(r : Rutina) : String
+    + {static} textoRutina(r : Rutina) : String
   }
 }
 
@@ -556,7 +596,10 @@ package "gui" #F7F7F7 {
   interface Actualizable <<interface>> #E8F5E9 {
     + actualizar() : void
   }
-  class PanelDashboard
+  class PanelDashboard <<final>> #E8F5E9 {
+    + PanelDashboard(g : Gimnasio)
+    + actualizar() : void
+  }
   class PanelMiembros <<final>> #E8F5E9 {
     - modelo : MiembroTableModel
     - tabla : JTable
@@ -597,7 +640,10 @@ package "gui" #F7F7F7 {
     - nuevaRutina() : void
     - agregarEjercicio() / quitarEjercicio() / ordenarPorDia() : void
   }
-  class PanelReportes
+  class PanelReportes <<final>> #E8F5E9 {
+    + PanelReportes(g : Gimnasio)
+    + actualizar() : void
+  }
   class DialogoMiembro <<final>> #E8F5E9 {
     - miembro : Miembro
     - tarjetas : CardLayout
@@ -617,9 +663,11 @@ package "gui" #F7F7F7 {
     + getTableCellRendererComponent(...) : Component
     + {static} colorDe(e : EstadoInscripcion) : Color
   }
-  class GraficoBarras {
+  class GraficoBarras <<final>> #E8F5E9 {
     - valores : double[]
     - etiquetas : String[]
+    + setDatos(etiquetas : String[], valores : double[]) : void
+    + setTitulo(t : String) : void
     # paintComponent(g : Graphics) : void
   }
   class JFrame <<javax.swing>>
@@ -632,8 +680,11 @@ package "gui" #F7F7F7 {
 package "app" {
   class Main #E8F5E9 {
     + {static} main(args : String[]) : void
-    - {static} abrirLogin(g : Gimnasio) : void
+    - {static} abrirLogin(g : Gimnasio, gestor : GestorDatos) : void
     - {static} registrarUsuariosDePrueba(g : Gimnasio) : void
+  }
+  class DatosPrueba #E8F5E9 {
+    + {static} cargar(g : Gimnasio) : void
   }
   class MenuConsola #E8F5E9 {
     - gimnasio : Gimnasio
@@ -720,6 +771,10 @@ Usuario "0..1" --> "0..1" Persona : persona
 ServicioReportes --> "1" Gimnasio
 PersistenciaBD --> ConexionBD
 PersistenciaBD ..> DAO : usa
+GestorDatos --> PersistenciaBD
+GestorDatos --> PersistenciaObjetos
+GestorDatos --> ArchivoBinario
+DocumentosTexto ..> ArchivoTexto : escribirTexto
 
 VentanaLogin +-- ControladorIngresar
 ActionListener <|.. ControladorIngresar
@@ -740,11 +795,19 @@ Actualizable <|.. PanelEntrenadores
 Actualizable <|.. PanelRutinas
 DialogoMiembro ..> Gimnasio : registrar / actualizar
 PanelDashboard *-- GraficoBarras
-VentanaPrincipal --> Persistencia
+VentanaPrincipal --> GestorDatos : menús Archivo y Base de datos
 PanelReportes --> ServicioReportes
+PanelReportes *-- GraficoBarras
+PanelDashboard --> ServicioReportes
+Actualizable <|.. PanelDashboard
+Actualizable <|.. PanelReportes
+PanelPlanesPagos ..> DocumentosTexto : comprobante
+PanelRutinas ..> DocumentosTexto : exportar rutina
 
 Main ..> VentanaLogin : abre
 Main ..> VentanaPrincipal : abre al ingresar
+Main --> GestorDatos : carga al iniciar
+Main ..> DatosPrueba : si no hay datos
 MenuConsola --> Gimnasio
 
 ' ---- Distribución compacta (enlaces ocultos) ----
@@ -767,19 +830,19 @@ GimnasioException <|--- MembresiaActivaException
 
 note as N1
   <b>Dependencias de uso entre capas</b>
-  * Gimnasio usa Validador, Busqueda y GeneradorCodigo
-  * ServicioReportes usa Ordenamiento y Formato
+  * Gimnasio usa Validador y Busqueda
+  * Gimnasio avisa cada pago a GestorDatos (oyentePagos)
   * Gimnasio y los DAO lanzan excepciones de GimnasioException
   * PersistenciaObjetos / PersistenciaBD guardan y cargan Gimnasio
-  * PanelMiembros usa ArchivoTexto (importar / exportar CSV)
+  * VentanaPrincipal usa ArchivoTexto (importar / exportar CSV)
   * MenuConsola usa Gimnasio (versión de consola)
 end note
 
 legend top right
-  <b>Estado al Sprint 3 (v0.3)</b>
+  <b>Versión final (v1.0)</b>
   <back:#E8F5E9>   verde   </back> implementado
-  <back:#FEFEFE>   blanco   </back> planificado (Sprint 4 y 5)
-  ".. pendiente .." = miembros que todavía no están en el código
+  <back:#FEFEFE>   blanco   </back> solo en el diseño (no implementado)
+  ".. no implementado .." = miembros que no están en el código
 endlegend
 
 @enduml

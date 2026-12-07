@@ -13,7 +13,8 @@ GymPro es una aplicación de escritorio en Java para administrar un gimnasio: mi
 | `v0.2` | Sprint 2 | Inicio de sesión gráfico con 3 roles y ventana principal con las pestañas y menús de cada rol. En consola: contratar y renovar membresías con el desglose del pago, ver la ficha del miembro (estado, vencimiento, días restantes e historial) y listar las membresías vencidas y por vencer. |
 | `v0.3` | Sprint 3 | Todo desde la interfaz gráfica: miembros (registrar, editar, dar de baja, búsqueda en vivo y colores por estado), planes y pagos (desglose en vivo y comprobante), entrenadores (especialidades, turno, disponibilidad y asignación de miembros con cupo de 15) y rutinas (hasta 20 ejercicios, ordenar por día e historial). |
 | `v1.0` | Sprint 4 | Persistencia en archivos (CSV, binario `pagos.bin` y respaldo `.dat`), base de datos SQLite con JDBC y transacciones, historial de rutinas, dashboard y reportes de ingresos con gráficos y exportación `.txt`. |
-Dashboard, reportes, archivos y base de datos se agregan en los siguientes sprints (ver el [Plan Scrum](docs/Plan_Scrum_GymPro.md)).
+
+El detalle de cada sprint está en el [Plan Scrum](docs/Plan_Scrum_GymPro.md) y el uso del programa en el [Manual de usuario](docs/Manual_Usuario_GymPro.md).
 
 ## Requisitos
 
@@ -58,6 +59,15 @@ java -cp out gympro.app.Main
 javac --release 17 -encoding UTF-8 -d out $(find src/main/java -name "*.java")
 java -cp out gympro.app.Main
 ```
+
+**Con base de datos:** el driver SQLite no viene con el JDK. Descarga [`sqlite-jdbc-3.46.1.3.jar`](https://repo1.maven.org/maven2/org/xerial/sqlite-jdbc/3.46.1.3/sqlite-jdbc-3.46.1.3.jar) en la carpeta `lib/` y agrégalo al classpath (en Linux o macOS cambia `;` por `:`):
+
+```bash
+javac --release 17 -encoding UTF-8 -cp lib/sqlite-jdbc-3.46.1.3.jar -d out $(find src/main/java -name "*.java")
+java -cp "out;lib/sqlite-jdbc-3.46.1.3.jar" gympro.app.Main
+```
+
+Sin el driver el programa funciona igual, pero en **modo sin conexión** (guarda en `datos/respaldo_gympro.dat`). Con IntelliJ o Maven el driver se descarga solo desde el `pom.xml`.
 
 ### Opción 3: Maven
 

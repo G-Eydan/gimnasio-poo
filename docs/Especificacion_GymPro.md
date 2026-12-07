@@ -40,7 +40,7 @@ El sistema va más allá del simple registro de clientes: controla el **ciclo de
 |---|---|
 | Lenguaje | Java 17 o superior |
 | Interfaz | Java Swing |
-| Persistencia | Archivos de texto, binarios, serialización de objetos y base de datos relacional (MySQL o SQLite) mediante JDBC |
+| Persistencia | Archivos de texto, binarios, serialización de objetos y base de datos relacional SQLite mediante JDBC |
 | Fechas | `java.time.LocalDate` |
 | Control de versiones | Git + GitHub |
 | Modelado | UML (PlantUML / draw.io) |
@@ -635,6 +635,8 @@ tipo;dni;nombres;apellidos;fechaNac;telefono;email;peso;altura;extra1;extra2
 ESTUDIANTE;71234567;Ana;Quispe Mamani;2005-03-14;987654321;ana@mail.com;58;1.60;UNSA;20231234
 ```
 
+`peso` y `altura` pueden quedar vacíos. Al importar también se acepta el formato anterior de 9 columnas, sin peso ni altura (`tipo;dni;nombres;apellidos;fechaNac;telefono;email;extra1;extra2`). Las líneas con error se informan con su número y el motivo, y la importación continúa.
+
 **Registro de `pagos.bin`** (por cada pago, en este orden):
 
 ```java
@@ -661,29 +663,37 @@ TOTAL      : S/  335.16
 
 | Clase | Métodos |
 |---|---|
-| `ArchivoTexto` | `exportarMiembrosCSV(ArrayList<Miembro>, String ruta)`<br>`importarMiembrosCSV(String ruta) : ArrayList<Miembro>`<br>`escribirTexto(String contenido, String ruta)` |
+| `ArchivoTexto` | `exportarMiembrosCSV(ArrayList<Miembro>, String ruta)`<br>`importarMiembrosCSV(String ruta, List<String> errores) : ArrayList<Miembro>`<br>`escribirTexto(String contenido, String ruta)` |
 | `ArchivoBinario` | `registrarPago(Pago)` (modo append)<br>`leerPagos() : ArrayList<String>` |
-| `PersistenciaObjetos implements Persistencia` | `guardar(Gimnasio)`, `cargar() : Gimnasio` |
+| `PersistenciaObjetos implements Persistencia` | `guardar(Gimnasio)`, `cargar() : Gimnasio`, `existeRespaldo()` |
+| `DocumentosTexto` | `guardarComprobante(Pago)` → `reportes/comprobante_Pxxxx.txt`<br>`guardarRutina(Rutina)` → `reportes/rutina_Mxxxx.txt` |
+| `GestorDatos` | Coordina todo al iniciar, al guardar y en cada pago: BD si hay conexión; si no, `respaldo_gympro.dat` (modo sin conexión). Cada pago nuevo se agrega a `pagos.bin`. |
 
 ---
 
-## 12. Base de datos (MySQL / SQLite + JDBC)
+## 12. Base de datos (SQLite + JDBC)
 
 ### 12.1 Modelo relacional
+
+Implementado en `sql/gympro.sql`; `ConexionBD` lo ejecuta al conectar y crea `datos/gympro.db` si no existe.
 
 | Tabla | Columnas |
 |---|---|
 | `persona` | **dni** (PK), nombres, apellidos, fecha_nac, telefono, email |
-| `miembro` | **codigo** (PK), dni (FK→persona), tipo, fecha_registro, peso, altura, activo, universidad, cod_universitario, empresa, ruc, cod_entrenador (FK→entrenador, NULL) |
-| `entrenador` | **codigo** (PK), dni (FK→persona), sueldo_base, turno |
+| `miembro` | **codigo** (PK), dni (FK→persona, UNIQUE), tipo, activo, peso, altura, universidad, cod_universitario, empresa, ruc, cod_entrenador (FK→entrenador, NULL) |
+| `entrenador` | **codigo** (PK), dni (FK→persona, UNIQUE), sueldo_base, turno |
 | `entrenador_especialidad` | **cod_entrenador** (FK), **especialidad** — PK compuesta |
+| `entrenador_disponibilidad` | **cod_entrenador** (FK), **dia_ordinal**, **turno_ordinal** — PK compuesta; disponible (matriz 7×3) |
 | `plan` | **codigo** (PK), nombre, tipo, precio_mensual, descripcion, activo |
 | `membresia` | **codigo** (PK), cod_miembro (FK), cod_plan (FK), fecha_inicio, fecha_fin, estado |
 | `pago` | **codigo** (PK), cod_membresia (FK, UNIQUE), fecha, monto_plan, descuento, matricula, recargo, total, metodo |
-| `ejercicio` | **codigo** (PK), nombre, grupo_muscular, equipo, descripcion |
+| `ejercicio` | **nombre** (PK), grupo_muscular |
 | `rutina` | **codigo** (PK), nombre, objetivo, cod_miembro (FK), cod_entrenador (FK), fecha_creacion, activa |
-| `detalle_rutina` | **id** (PK, auto), cod_rutina (FK), cod_ejercicio (FK), dia, series, repeticiones, peso, descanso |
-| `usuario` | **username** (PK), password, rol, dni (FK, NULL) |
+| `detalle_rutina` | **id** (PK, auto), cod_rutina (FK), nom_ejercicio (FK→ejercicio), dia, series, repeticiones, peso, descanso_seg |
+
+> Los usuarios del login no se guardan en la BD: se crean al iniciar (`Main.registrarUsuariosDePrueba`) y viajan en el respaldo `.dat`.
+>
+> **Migración:** `CREATE TABLE IF NOT EXISTS` no modifica una tabla existente, así que `ConexionBD.migrarEsquema()` agrega `peso` y `altura` a un `gympro.db` creado con una versión anterior.
 
 > **Herencia en la BD:** tabla `persona` + tablas hijas (`miembro`, `entrenador`); los subtipos de miembro se guardan en una sola tabla con la columna `tipo`.
 
@@ -728,15 +738,15 @@ FROM persona p JOIN miembro mi ON p.dni = mi.dni
                JOIN membresia m ON m.cod_miembro = mi.codigo
 WHERE m.estado = 'ACTIVA';
 
--- Membresías que vencen en los próximos 7 días (MySQL)
+-- Membresías que vencen en los próximos 7 días (SQLite)
 SELECT * FROM membresia
 WHERE estado = 'ACTIVA'
-  AND fecha_fin BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 7 DAY)
+  AND fecha_fin BETWEEN date('now') AND date('now', '+7 days')
 ORDER BY fecha_fin;
 
 -- Marcar vencidas
 UPDATE membresia SET estado = 'VENCIDA'
-WHERE estado = 'ACTIVA' AND fecha_fin < CURDATE();
+WHERE estado = 'ACTIVA' AND fecha_fin < date('now');
 
 -- Planes más solicitados
 SELECT pl.nombre, COUNT(*) AS cantidad
@@ -744,9 +754,9 @@ FROM membresia m JOIN plan pl ON m.cod_plan = pl.codigo
 GROUP BY pl.nombre ORDER BY cantidad DESC;
 
 -- Ingresos por mes de un año
-SELECT MONTH(fecha) AS mes, SUM(total) AS ingresos
-FROM pago WHERE YEAR(fecha) = 2026
-GROUP BY MONTH(fecha) ORDER BY mes;
+SELECT strftime('%m', fecha) AS mes, SUM(total) AS ingresos
+FROM pago WHERE strftime('%Y', fecha) = '2026'
+GROUP BY mes ORDER BY mes;
 
 -- Ingresos por periodo
 SELECT SUM(total) FROM pago WHERE fecha BETWEEN ? AND ?;
@@ -754,9 +764,10 @@ SELECT SUM(total) FROM pago WHERE fecha BETWEEN ? AND ?;
 
 ### 12.4 Clases JDBC
 
-- **`ConexionBD`** (Singleton): `static instancia`, `conexion : Connection`, constantes `URL`, `USUARIO`, `CLAVE`; métodos `static getInstancia()`, `getConexion()`, `cerrar()`.
+- **`ConexionBD`** (Singleton): `static instancia`, `conexion : Connection`, constantes `URL` (`jdbc:sqlite:datos/gympro.db`), `USUARIO`, `CLAVE`; métodos `static getInstancia()`, `getConexion()` (ejecuta el script y la migración la primera vez), `cerrar()`.
 - **DAOs** `MiembroDAO`, `EntrenadorDAO`, `PlanDAO`, `MembresiaDAO`, `PagoDAO`, `RutinaDAO`, `EjercicioDAO` `implements DAO<T>` (con `PreparedStatement` + `ResultSet`).
-- **`PersistenciaBD implements Persistencia`**: usa los DAO; transacción con `setAutoCommit(false)` / `commit()` / `rollback()` al contratar membresía y registrar el pago en una sola operación.
+- **`PersistenciaBD implements Persistencia`**: usa los DAO; `registrarContratacionConPago(Membresia, Pago)` es una transacción con `setAutoCommit(false)` / `commit()` / `rollback()`: la membresía y su pago se guardan juntos o ninguno. `cargar()` restaura códigos, membresías, pagos, rutinas y asignaciones.
+- **Modo sin conexión:** si la BD no está disponible (por ejemplo, falta el driver), `GestorDatos` trabaja con `datos/respaldo_gympro.dat` y la barra de estado muestra «BD: sin conexión (.dat)».
 
 ---
 
