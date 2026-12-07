@@ -45,6 +45,18 @@ public class Rutina implements Serializable
     public Rutina(String codigo, String nombre, Objetivo objetivo, Miembro miembro, Entrenador entrenador)
             throws DatosInvalidosException
     {
+        this(codigo, nombre, objetivo, miembro, entrenador, LocalDate.now());
+    }
+
+    /**
+     * Constructor con la fecha de creación, para reconstruir una rutina guardada
+     * (base de datos). {@code fechaCreacion} nula se toma como hoy.
+     *
+     * @throws DatosInvalidosException si el nombre está vacío o falta el objetivo
+     */
+    public Rutina(String codigo, String nombre, Objetivo objetivo, Miembro miembro, Entrenador entrenador,
+                  LocalDate fechaCreacion) throws DatosInvalidosException
+    {
         if(nombre == null || nombre.isBlank()) throw new DatosInvalidosException("La rutina necesita un nombre.");
         if(objetivo == null) throw new DatosInvalidosException("Debe elegir el objetivo de la rutina.");
         this.codigo = codigo;
@@ -52,7 +64,7 @@ public class Rutina implements Serializable
         this.objetivo = objetivo;
         this.miembro = miembro;
         this.entrenador = entrenador;
-        this.fechaCreacion = LocalDate.now();
+        this.fechaCreacion = (fechaCreacion == null) ? LocalDate.now() : fechaCreacion;
         this.activa = true;
         this.numDetalles = 0;
     }

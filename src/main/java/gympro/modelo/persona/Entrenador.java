@@ -27,7 +27,7 @@ public class Entrenador extends Persona implements Comparable<Entrenador>
     public static final double BONO_POR_MIEMBRO = 20.0;
     private static int contador = 0;
 
-    private final String codigo;
+    private String codigo;
     private Turno turno;
     private final ArrayList<Especialidad> especialidades = new ArrayList<>();
     private double sueldoBase;
@@ -65,6 +65,34 @@ public class Entrenador extends Persona implements Comparable<Entrenador>
     public String getRol()
     {
         return "ENTRENADOR";
+    }
+
+    /**
+     * Vuelve a poner el código guardado al reconstruir el entrenador desde la base de datos
+     * (el constructor siempre genera uno nuevo). Solo lo usa la capa de persistencia.
+     *
+     * @throws IllegalArgumentException si el código no tiene el formato "E" + número
+     */
+    public void restaurarCodigo(String codigo)
+    {
+        if(codigo == null || !codigo.matches("E\\d+"))
+            throw new IllegalArgumentException("Código de entrenador inválido: " + codigo);
+        this.codigo = codigo;
+        int numero = Integer.parseInt(codigo.substring(1));
+        if(numero > contador) contador = numero;
+    }
+
+    /**
+     * Tras restaurar un respaldo: el siguiente código sigue desde el mayor existente.
+     * El contador es estático y no se guarda en el archivo; sin esto se repetiría "E001".
+     */
+    public static void sincronizarContador(java.util.Collection<Entrenador> entrenadores)
+    {
+        for(Entrenador e : entrenadores)
+        {
+            int numero = Integer.parseInt(e.codigo.substring(1));
+            if(numero > contador) contador = numero;
+        }
     }
 
     public String getCodigo()
