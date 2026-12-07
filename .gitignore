@@ -44,3 +44,11 @@ bin/
 
 ### IntelliJ: configuracion personal ###
 .idea/workspace.xml
+
+### Datos generados por la aplicación (Sprint 4) ###
+datos/*.db
+datos/*.dat
+datos/*.dat.tmp
+datos/*.bin
+datos/*.csv
+reportes/*.txt
