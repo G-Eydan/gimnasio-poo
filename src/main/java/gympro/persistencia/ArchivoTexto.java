@@ -28,6 +28,9 @@ import java.util.Scanner;
  * tipo;dni;nombres;apellidos;fechaNac;telefono;email;peso;altura;extra1;extra2
  * </pre>
  *
+ * <p>Al importar también se acepta el formato anterior, sin {@code peso} ni {@code altura}
+ * ({@code tipo;dni;nombres;apellidos;fechaNac;telefono;email;extra1;extra2}).</p>
+ *
  * @author I3
  */
 public class ArchivoTexto
@@ -175,25 +178,44 @@ public class ArchivoTexto
         );
     }
 
+    /**
+     * Convierte una línea en un miembro. Acepta el formato actual de 11 columnas
+     * ({@code ...;email;peso;altura;extra1;extra2}) y el anterior de 7 a 9 columnas
+     * ({@code ...;email;extra1;extra2}, sin peso ni altura), para poder importar los CSV
+     * exportados antes de agregar esos datos.
+     */
     private static Miembro parsearLineaCSV(String linea) throws DatosInvalidosException
     {
         String[] campos = linea.split(";", -1);
-        if(campos.length < 9)
+        if(campos.length < 7)
         {
-            throw new IllegalArgumentException("Cantidad insuficiente de columnas (se esperan al menos 9).");
+            throw new IllegalArgumentException("Cantidad insuficiente de columnas (se esperan al menos 7).");
         }
+        boolean conPesoYAltura = campos.length >= 10;
 
         String tipo = campos[0].trim().toUpperCase();
         String dni = campos[1].trim();
         String nombres = campos[2].trim();
         String apellidos = campos[3].trim();
-        LocalDate fechaNac = campos[4].trim().isEmpty() ? null : LocalDate.parse(campos[4].trim());
+        LocalDate fechaNac = null;
+        if(!campos[4].trim().isEmpty())
+        {
+            try
+            {
+                fechaNac = LocalDate.parse(campos[4].trim());
+            }
+            catch(DateTimeParseException e)
+            {
+                throw new IllegalArgumentException("Fecha de nacimiento inválida '" + campos[4].trim() + "' (use AAAA-MM-DD).");
+            }
+        }
         String telefono = campos[5].trim().isEmpty() ? null : campos[5].trim();
         String email = campos[6].trim().isEmpty() ? null : campos[6].trim();
-        double peso = campos[7].trim().isEmpty() ? 0.0 : Double.parseDouble(campos[7].trim().replace(',', '.'));
-        double altura = campos[8].trim().isEmpty() ? 0.0 : Double.parseDouble(campos[8].trim().replace(',', '.'));
-        String extra1 = (campos.length > 9) ? campos[9].trim() : "";
-        String extra2 = (campos.length > 10) ? campos[10].trim() : "";
+        double peso = conPesoYAltura ? leerDecimal(campos[7], "Peso") : 0.0;
+        double altura = conPesoYAltura ? leerDecimal(campos[8], "Altura") : 0.0;
+        int inicioExtras = conPesoYAltura ? 9 : 7;
+        String extra1 = (campos.length > inicioExtras) ? campos[inicioExtras].trim() : "";
+        String extra2 = (campos.length > inicioExtras + 1) ? campos[inicioExtras + 1].trim() : "";
 
         Miembro miembro = switch(tipo)
         {
@@ -207,6 +229,21 @@ public class ArchivoTexto
         miembro.setPeso(peso);
         miembro.setAltura(altura);
         return miembro;
+    }
+
+    /** Lee un decimal del CSV (vacío = 0; acepta coma o punto). */
+    private static double leerDecimal(String campo, String nombre)
+    {
+        String valor = campo.trim().replace(',', '.');
+        if(valor.isEmpty()) return 0.0;
+        try
+        {
+            return Double.parseDouble(valor);
+        }
+        catch(NumberFormatException e)
+        {
+            throw new IllegalArgumentException(nombre + " inválido '" + campo.trim() + "' (use un número, por ejemplo 70.5).");
+        }
     }
 
     private static String limpiar(String valor)

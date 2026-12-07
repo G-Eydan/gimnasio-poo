@@ -74,6 +74,8 @@ public final class DialogoMiembro extends JDialog
     private final JTextField txtFechaNacimiento = new JTextField(16);
     private final JTextField txtTelefono = new JTextField(16);
     private final JTextField txtEmail = new JTextField(16);
+    private final JTextField txtPeso = new JTextField(16);
+    private final JTextField txtAltura = new JTextField(16);
     private final JTextField txtUniversidad = new JTextField(16);
     private final JTextField txtCodigoUniversitario = new JTextField(16);
     private final JTextField txtEmpresa = new JTextField(16);
@@ -140,7 +142,11 @@ public final class DialogoMiembro extends JDialog
         agregarCampo(panel, "Fecha de nacimiento:", txtFechaNacimiento);
         agregarCampo(panel, "Teléfono (9 dígitos):", txtTelefono);
         agregarCampo(panel, "Email:", txtEmail);
+        agregarCampo(panel, "Peso (kg):", txtPeso);
+        agregarCampo(panel, "Altura (m):", txtAltura);
         txtFechaNacimiento.setToolTipText("dd/mm/aaaa (opcional)");
+        txtPeso.setToolTipText("Opcional, por ejemplo 70.5 (entre 20 y 300 kg)");
+        txtAltura.setToolTipText("Opcional, por ejemplo 1.72 (entre 0.5 y 2.5 m)");
         return panel;
     }
 
@@ -201,6 +207,8 @@ public final class DialogoMiembro extends JDialog
         txtFechaNacimiento.setText(m.getFechaNacimiento() == null ? "" : m.getFechaNacimiento().format(FORMATO_FECHA));
         txtTelefono.setText(texto(m.getTelefono()));
         txtEmail.setText(texto(m.getEmail()));
+        txtPeso.setText(m.getPeso() > 0 ? String.valueOf(m.getPeso()) : "");
+        txtAltura.setText(m.getAltura() > 0 ? String.valueOf(m.getAltura()) : "");
         if (m instanceof MiembroEstudiante)
         {
             MiembroEstudiante e = (MiembroEstudiante) m;
@@ -234,6 +242,8 @@ public final class DialogoMiembro extends JDialog
             LocalDate fechaNacimiento = leerFechaNacimiento();
             String telefono = txtTelefono.getText().trim();
             String email = txtEmail.getText().trim();
+            double peso = leerMedida(txtPeso, "El peso", 20, 300, "kg");
+            double altura = leerMedida(txtAltura, "La altura", 0.5, 2.5, "m");
 
             Validador.validarDni(dni);
             Validador.validarTelefono(telefono);
@@ -258,11 +268,12 @@ public final class DialogoMiembro extends JDialog
 
             if (miembro == null)
             {
-                miembroGuardado = registrar(tipo, dni, nombres, apellidos, fechaNacimiento, telefono, email, extra1, extra2);
+                miembroGuardado = registrar(tipo, dni, nombres, apellidos, fechaNacimiento, telefono, email, extra1, extra2,
+                        peso, altura);
             }
             else
             {
-                editar(nombres, apellidos, fechaNacimiento, telefono, email, extra1, extra2);
+                editar(nombres, apellidos, fechaNacimiento, telefono, email, extra1, extra2, peso, altura);
                 miembroGuardado = miembro;
             }
             dispose();
@@ -274,7 +285,7 @@ public final class DialogoMiembro extends JDialog
     }
 
     private Miembro registrar(String tipo, String dni, String nombres, String apellidos, LocalDate fechaNacimiento,
-                              String telefono, String email, String extra1, String extra2)
+                              String telefono, String email, String extra1, String extra2, double peso, double altura)
             throws DatosInvalidosException
     {
         // Se revisa antes de crear el objeto para no gastar un código M000n con un DNI repetido.
@@ -295,6 +306,8 @@ public final class DialogoMiembro extends JDialog
                 nuevo = new MiembroRegular(dni, nombres, apellidos, fechaNacimiento, telefono, email);
                 break;
         }
+        nuevo.setPeso(peso);
+        nuevo.setAltura(altura);
         gimnasio.registrarMiembro(nuevo);
         return nuevo;
     }
@@ -304,9 +317,11 @@ public final class DialogoMiembro extends JDialog
      * datos ya se validaron) y los confirma con {@code gimnasio.actualizarMiembro}.
      */
     private void editar(String nombres, String apellidos, LocalDate fechaNacimiento, String telefono, String email,
-                        String extra1, String extra2) throws DatosInvalidosException
+                        String extra1, String extra2, double peso, double altura) throws DatosInvalidosException
     {
         miembro.setNombres(nombres);
+        miembro.setPeso(peso);
+        miembro.setAltura(altura);
         miembro.setApellidos(apellidos);
         miembro.setFechaNacimiento(fechaNacimiento);
         miembro.setTelefono(telefono);
@@ -364,6 +379,33 @@ public final class DialogoMiembro extends JDialog
         catch (DateTimeParseException e)
         {
             throw new DatosInvalidosException("La fecha de nacimiento debe tener el formato dd/mm/aaaa.");
+        }
+    }
+
+    /**
+     * Peso o altura (RF-01): opcional; vacío = 0 (sin registrar). Acepta coma o punto
+     * decimal y debe estar entre {@code min} y {@code max}.
+     */
+    private static double leerMedida(JTextField campo, String nombre, double min, double max, String unidad)
+            throws DatosInvalidosException
+    {
+        String texto = campo.getText().trim().replace(',', '.');
+        if (texto.isEmpty())
+        {
+            return 0;
+        }
+        try
+        {
+            double valor = Double.parseDouble(texto);
+            if (valor < min || valor > max)
+            {
+                throw new DatosInvalidosException(nombre + " debe estar entre " + min + " y " + max + " " + unidad + ".");
+            }
+            return valor;
+        }
+        catch (NumberFormatException e)
+        {
+            throw new DatosInvalidosException(nombre + " debe ser un número (por ejemplo 70.5).");
         }
     }
 

@@ -33,7 +33,6 @@ public abstract class Miembro extends Persona implements Descontable, Comparable
     private Entrenador entrenador;
     /** Rutinas en orden de creación; solo la última puede estar activa (RN-10). */
     private final ArrayList<Rutina> historialRutinas = new ArrayList<>();
-    // Pendiente: peso y altura como atributos
     private double peso;
     private double altura;
 
