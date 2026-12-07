@@ -34,10 +34,12 @@ CREATE TABLE IF NOT EXISTS entrenador_disponibilidad (
     );
 
 CREATE TABLE IF NOT EXISTS miembro (
-    codigo            VARCHAR(10) PRIMARY KEY,
-    dni               VARCHAR(8)  NOT NULL UNIQUE REFERENCES persona(dni),
-    tipo              VARCHAR(15) NOT NULL, -- REGULAR / ESTUDIANTE / CORPORATIVO
-    activo            BOOLEAN     NOT NULL DEFAULT 1,
+    codigo            VARCHAR(10)  PRIMARY KEY,
+    dni               VARCHAR(8)   NOT NULL UNIQUE REFERENCES persona(dni),
+    tipo              VARCHAR(15)  NOT NULL,
+    activo            BOOLEAN      NOT NULL DEFAULT 1,
+    peso              DECIMAL(5,2) NOT NULL DEFAULT 0,
+    altura            DECIMAL(4,2) NOT NULL DEFAULT 0,
     universidad       VARCHAR(100),
     cod_universitario VARCHAR(30),
     empresa           VARCHAR(100),

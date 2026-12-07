@@ -34,6 +34,8 @@ public abstract class Miembro extends Persona implements Descontable, Comparable
     /** Rutinas en orden de creación; solo la última puede estar activa (RN-10). */
     private final ArrayList<Rutina> historialRutinas = new ArrayList<>();
     // Pendiente: peso y altura como atributos
+    private double peso;
+    private double altura;
 
     /** Constructor corto: solo DNI, nombres y apellidos. */
     public Miembro(String dni, String nombres, String apellidos) throws DatosInvalidosException
@@ -138,6 +140,33 @@ public abstract class Miembro extends Persona implements Descontable, Comparable
         if(pesoKg <= 0 || alturaM <= 0)
             throw new IllegalArgumentException("Peso y altura deben ser positivos");
         return pesoKg / (alturaM * alturaM);
+    }
+    /** Calcula el IMC usando el peso y la altura registrados en el miembro. */
+    public double calcularIMC()
+    {
+        return calcularIMC(this.peso, this.altura);
+    }
+
+    public double getPeso()
+    {
+        return peso;
+    }
+
+    public void setPeso(double peso) throws DatosInvalidosException
+    {
+        if(peso < 0) throw new DatosInvalidosException("El peso no puede ser negativo.");
+        this.peso = peso;
+    }
+
+    public double getAltura()
+    {
+        return altura;
+    }
+
+    public void setAltura(double altura) throws DatosInvalidosException
+    {
+        if(altura < 0) throw new DatosInvalidosException("La altura no puede ser negativa.");
+        this.altura = altura;
     }
 
     /** @return fecha de fin de la membresía actual, o {@code null} si no tiene ninguna */

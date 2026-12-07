@@ -12,7 +12,7 @@ GymPro es una aplicación de escritorio en Java para administrar un gimnasio: mi
 | `v0.1` | Sprint 1 | Menú de consola: registrar miembros (regular, estudiante, corporativo), buscarlos por DNI, listarlos, y crear y listar planes (mensual, trimestral, anual) con su importe. |
 | `v0.2` | Sprint 2 | Inicio de sesión gráfico con 3 roles y ventana principal con las pestañas y menús de cada rol. En consola: contratar y renovar membresías con el desglose del pago, ver la ficha del miembro (estado, vencimiento, días restantes e historial) y listar las membresías vencidas y por vencer. |
 | `v0.3` | Sprint 3 | Todo desde la interfaz gráfica: miembros (registrar, editar, dar de baja, búsqueda en vivo y colores por estado), planes y pagos (desglose en vivo y comprobante), entrenadores (especialidades, turno, disponibilidad y asignación de miembros con cupo de 15) y rutinas (hasta 20 ejercicios, ordenar por día e historial). |
-
+| `v1.0` | Sprint 4 | Persistencia en archivos (CSV, binario `pagos.bin` y respaldo `.dat`), base de datos SQLite con JDBC y transacciones, historial de rutinas, dashboard y reportes de ingresos con gráficos y exportación `.txt`. |
 Dashboard, reportes, archivos y base de datos se agregan en los siguientes sprints (ver el [Plan Scrum](docs/Plan_Scrum_GymPro.md)).
 
 ## Requisitos
@@ -135,7 +135,12 @@ Resultado esperado: `Resultado: 135 correctas, 0 con fallo.` Cubren, entre otros
 
 ## Base de datos
 
-Pendiente para el Sprint 4. Aquí se agregarán las instrucciones para crear la base de datos con `sql/gympro.sql` y configurar la conexión.
+El sistema usa **SQLite** mediante JDBC (`org.xerial:sqlite-jdbc` en `pom.xml`), por lo que no requiere instalar un servidor externo.
+
+- **Archivo de base de datos:** `datos/gympro.db` (se crea automáticamente al iniciar la aplicación si no existe).
+- **Esquema y datos base:** `sql/gympro.sql`. Al conectarse por primera vez, `ConexionBD` ejecuta automáticamente el script para crear las tablas (`persona`, `entrenador`, `miembro`, `plan`, `membresia`, `pago`, `ejercicio`, `rutina`, `detalle_rutina`) e insertar los 3 planes iniciales.
+- **Modo sin conexión (plan de respaldo):** si la base de datos no está disponible o falla la conexión, `GestorDatos` carga y guarda automáticamente usando `datos/respaldo_gympro.dat` e informa el estado en la barra inferior.
+- **Inspección manual (opcional):** puedes abrir `datos/gympro.db` con *DB Browser for SQLite* o la extensión *SQLite Viewer* de VS Code.
 
 ## Estructura del proyecto
 
@@ -149,15 +154,15 @@ gimnasio-poo/
  ├── reportes/         Comprobantes y reportes .txt generados
  └── src/
       ├── main/java/gympro/
-      │    ├── app/                    Main, MenuConsola
+      │    ├── app/                    Main, MenuConsola, DatosPrueba
       │    ├── modelo/persona/         Persona, Miembro y subclases, Entrenador
       │    ├── modelo/membresia/       Plan y subclases, Membresia, Pago
       │    ├── modelo/entrenamiento/   Ejercicio, DetalleRutina, Rutina
       │    ├── modelo/enums/           Enumeraciones
-      │    ├── servicio/               Gimnasio
+      │    ├── servicio/               Gimnasio, ServicioReportes
       │    ├── util/                   Ordenamiento, Busqueda, Validador
       │    ├── excepciones/            GimnasioException y subclases
-      │    ├── persistencia/           Archivos, DAO y JDBC (Sprint 4)
+      │    ├── persistencia/           Persistencia, PersistenciaObjetos, ArchivoTexto, ArchivoBinario, ConexionBD, DAO, *DAO, PersistenciaBD, GestorDatos
       │    └── gui/                    Login, ventana principal, paneles, diálogo y modelos de tabla
       └── test/java/gympro/            Pruebas
 ```

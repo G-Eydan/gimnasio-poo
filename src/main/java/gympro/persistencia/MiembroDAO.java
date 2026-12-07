@@ -27,8 +27,8 @@ public class MiembroDAO implements DAO<Miembro>
     {
         Connection conn = ConexionBD.getInstancia().getConexion();
         String sqlPersona = "INSERT OR REPLACE INTO persona (dni, nombres, apellidos, fecha_nac, telefono, email) VALUES (?, ?, ?, ?, ?, ?)";
-        String sqlMiembro = "INSERT INTO miembro (codigo, dni, tipo, activo, universidad, cod_universitario, empresa, ruc, cod_entrenador) "
-                            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        String sqlMiembro = "INSERT INTO miembro (codigo, dni, tipo, activo, peso, altura, universidad, cod_universitario, empresa, ruc, cod_entrenador) "
+                            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
         try(PreparedStatement psP = conn.prepareStatement(sqlPersona);
             PreparedStatement psM = conn.prepareStatement(sqlMiembro))
@@ -45,8 +45,10 @@ public class MiembroDAO implements DAO<Miembro>
             psM.setString(2, m.getDni());
             psM.setString(3, m.getTipo());
             psM.setBoolean(4, m.isActivo());
-            llenarEspecificos(psM, m);
-            psM.setString(9, m.getEntrenador() == null ? null : m.getEntrenador().getCodigo());
+            psM.setDouble(5, m.getPeso());
+            psM.setDouble(6, m.getAltura());
+            llenarEspecificos(psM, m, 7);
+            psM.setString(11, m.getEntrenador() == null ? null : m.getEntrenador().getCodigo());
             psM.executeUpdate();
         }
         catch(SQLException e)
@@ -60,7 +62,7 @@ public class MiembroDAO implements DAO<Miembro>
     {
         Connection conn = ConexionBD.getInstancia().getConexion();
         String sqlPersona = "UPDATE persona SET nombres = ?, apellidos = ?, fecha_nac = ?, telefono = ?, email = ? WHERE dni = ?";
-        String sqlMiembro = "UPDATE miembro SET tipo = ?, activo = ?, universidad = ?, cod_universitario = ?, "
+        String sqlMiembro = "UPDATE miembro SET tipo = ?, activo = ?, peso = ?, altura = ?, universidad = ?, cod_universitario = ?, "
                             + "empresa = ?, ruc = ?, cod_entrenador = ? WHERE dni = ?";
 
         try(PreparedStatement psP = conn.prepareStatement(sqlPersona);
@@ -76,12 +78,11 @@ public class MiembroDAO implements DAO<Miembro>
 
             psM.setString(1, m.getTipo());
             psM.setBoolean(2, m.isActivo());
-            psM.setString(3, (m instanceof MiembroEstudiante est) ? est.getUniversidad() : null);
-            psM.setString(4, (m instanceof MiembroEstudiante est) ? est.getCodigoUniversitario() : null);
-            psM.setString(5, (m instanceof MiembroCorporativo corp) ? corp.getEmpresa() : null);
-            psM.setString(6, (m instanceof MiembroCorporativo corp) ? corp.getRuc() : null);
-            psM.setString(7, m.getEntrenador() == null ? null : m.getEntrenador().getCodigo());
-            psM.setString(8, m.getDni());
+            psM.setDouble(3, m.getPeso());
+            psM.setDouble(4, m.getAltura());
+            llenarEspecificos(psM, m, 5);
+            psM.setString(9, m.getEntrenador() == null ? null : m.getEntrenador().getCodigo());
+            psM.setString(10, m.getDni());
             psM.executeUpdate();
         }
         catch(SQLException e)
@@ -108,7 +109,7 @@ public class MiembroDAO implements DAO<Miembro>
     @Override
     public Miembro buscarPorId(String dni) throws PersistenciaException
     {
-        String sql = "SELECT m.codigo, m.tipo, m.activo, m.universidad, m.cod_universitario, m.empresa, m.ruc, "
+        String sql = "SELECT m.codigo, m.tipo, m.activo, m.peso, m.altura, m.universidad, m.cod_universitario, m.empresa, m.ruc, "
                      + "p.dni, p.nombres, p.apellidos, p.fecha_nac, p.telefono, p.email "
                      + "FROM miembro m JOIN persona p ON m.dni = p.dni WHERE p.dni = ? OR m.codigo = ?";
         Connection conn = ConexionBD.getInstancia().getConexion();
@@ -130,7 +131,7 @@ public class MiembroDAO implements DAO<Miembro>
     @Override
     public ArrayList<Miembro> listarTodos() throws PersistenciaException
     {
-        String sql = "SELECT m.codigo, m.tipo, m.activo, m.universidad, m.cod_universitario, m.empresa, m.ruc, "
+        String sql = "SELECT m.codigo, m.tipo, m.activo, m.peso, m.altura, m.universidad, m.cod_universitario, m.empresa, m.ruc, "
                      + "p.dni, p.nombres, p.apellidos, p.fecha_nac, p.telefono, p.email "
                      + "FROM miembro m JOIN persona p ON m.dni = p.dni ORDER BY m.codigo";
         ArrayList<Miembro> lista = new ArrayList<>();
@@ -151,12 +152,12 @@ public class MiembroDAO implements DAO<Miembro>
         }
     }
 
-    private void llenarEspecificos(PreparedStatement psM, Miembro m) throws SQLException
+    private void llenarEspecificos(PreparedStatement psM, Miembro m, int indiceInicio) throws SQLException
     {
-        psM.setString(5, (m instanceof MiembroEstudiante est) ? est.getUniversidad() : null);
-        psM.setString(6, (m instanceof MiembroEstudiante est) ? est.getCodigoUniversitario() : null);
-        psM.setString(7, (m instanceof MiembroCorporativo corp) ? corp.getEmpresa() : null);
-        psM.setString(8, (m instanceof MiembroCorporativo corp) ? corp.getRuc() : null);
+        psM.setString(indiceInicio, (m instanceof MiembroEstudiante est) ? est.getUniversidad() : null);
+        psM.setString(indiceInicio + 1, (m instanceof MiembroEstudiante est) ? est.getCodigoUniversitario() : null);
+        psM.setString(indiceInicio + 2, (m instanceof MiembroCorporativo corp) ? corp.getEmpresa() : null);
+        psM.setString(indiceInicio + 3, (m instanceof MiembroCorporativo corp) ? corp.getRuc() : null);
     }
 
     private Miembro mapear(ResultSet rs) throws SQLException, DatosInvalidosException
@@ -181,6 +182,8 @@ public class MiembroDAO implements DAO<Miembro>
         };
         m.restaurarCodigo(rs.getString("codigo"));
         m.setActivo(rs.getBoolean("activo"));
+        m.setPeso(rs.getDouble("peso"));
+        m.setAltura(rs.getDouble("altura"));
         return m;
     }
 }
