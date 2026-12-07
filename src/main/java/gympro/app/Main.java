@@ -29,6 +29,7 @@ public class Main
     {
         GestorDatos gestor = new GestorDatos();
         Gimnasio gimnasio = gestor.cargarAlIniciar();
+        DatosPrueba.cargar(gimnasio);
         registrarUsuariosDePrueba(gimnasio);
         gimnasio.setOyentePagos(gestor::registrarPago);
 
