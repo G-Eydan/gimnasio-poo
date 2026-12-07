@@ -45,8 +45,9 @@ import java.util.ArrayList;
  *
  * <ul>
  *   <li><b>NORTH</b>: {@link JMenuBar} con Archivo (importar y exportar CSV, guardar,
- *       respaldar y restaurar el .dat, ver {@code pagos.bin}), Base de datos y Ayuda, con
- *       mnemónicos (Alt + letra), Ctrl+S para guardar y Ctrl+Q para salir (HU-13).</li>
+ *       respaldar y restaurar el .dat, ver {@code pagos.bin}), Base de datos (conectar,
+ *       sincronizar, cargar, desconectar) y Ayuda, con mnemónicos (Alt + letra),
+ *       Ctrl+S para guardar y Ctrl+Q para salir (HU-13, HU-14).</li>
  *   <li><b>CENTER</b>: {@link JTabbedPane} con una pestaña por módulo permitido: Miembros,
  *       Planes y Pagos, Entrenadores y Rutinas tienen su panel; Dashboard y Reportes llegan
  *       en el Sprint 4. Al cambiar de pestaña, el panel {@link Actualizable} recarga sus
@@ -83,13 +84,14 @@ public final class VentanaPrincipal extends JFrame
 
     private final transient Gimnasio gimnasio;
     private final transient Usuario usuario;
-    /** Dónde se guardan los datos: respaldo .dat y pagos.bin (HU-13). */
+    /** Dónde se guardan los datos: respaldo .dat y base de datos (HU-13, HU-14). */
     private final transient GestorDatos gestor;
     /** Qué hacer al cerrar sesión (por ejemplo, volver al login); {@code null} oculta la opción. */
     private final transient Runnable alCerrarSesion;
     private final JTabbedPane pestanas = new JTabbedPane();
     private final JLabel lblMensaje = new JLabel(MENSAJE_INICIAL);
     private final JLabel lblReloj = new JLabel();
+    private final JLabel lblBaseDatos = new JLabel();
     private final Timer reloj = new Timer(1000, e -> actualizarReloj());
     private final Timer limpiarMensaje = new Timer(DURACION_MENSAJE_MS, e -> lblMensaje.setText(MENSAJE_INICIAL));
 
@@ -109,7 +111,7 @@ public final class VentanaPrincipal extends JFrame
     }
 
     /**
-     * @param gestor dónde se guardan y cargan los datos
+     * @param gestor dónde se guardan y cargan los datos (respaldo .dat y base de datos)
      */
     public VentanaPrincipal(Gimnasio gimnasio, Usuario usuario, Runnable alCerrarSesion, GestorDatos gestor)
     {
@@ -118,7 +120,11 @@ public final class VentanaPrincipal extends JFrame
         this.usuario = usuario;
         this.alCerrarSesion = alCerrarSesion;
         this.gestor = gestor;
-        gestor.setAvisos(this::mostrarMensaje);
+        gestor.setAvisos(mensaje ->
+        {
+            mostrarMensaje(mensaje);
+            actualizarEstadoBD();
+        });
 
         setJMenuBar(crearMenu());
         crearPestanas();
@@ -216,10 +222,16 @@ public final class VentanaPrincipal extends JFrame
         {
             JMenu bd = new JMenu("Base de datos");
             bd.setMnemonic(KeyEvent.VK_B);
-            for (String opcion : new String[]{"Conectar", "Sincronizar (guardar todo)", "Cargar"})
+            bd.add(opcion("Conectar", KeyEvent.VK_C, e -> conectarBD()));
+            bd.add(opcion("Sincronizar (guardar todo)", KeyEvent.VK_S, e -> sincronizarBD()));
+            bd.add(opcion("Cargar desde la base de datos", KeyEvent.VK_A, e -> cargarDesdeBD()));
+            bd.addSeparator();
+            bd.add(opcion("Desconectar (modo sin conexión)", KeyEvent.VK_D, e ->
             {
-                bd.add(opcionPendiente(opcion, "Sprint 4"));
-            }
+                gestor.desconectar();
+                actualizarEstadoBD();
+                mostrarMensaje("Modo sin conexión: los datos se guardan en el respaldo .dat.");
+            }));
             barra.add(bd);
         }
 
@@ -240,13 +252,6 @@ public final class VentanaPrincipal extends JFrame
         JMenuItem item = new JMenuItem(texto);
         item.setMnemonic(mnemonico);
         item.addActionListener(accion);
-        return item;
-    }
-
-    private JMenuItem opcionPendiente(String texto, String sprint)
-    {
-        JMenuItem item = new JMenuItem(texto);
-        item.addActionListener(e -> mostrarMensaje(texto + " estará disponible en el " + sprint + "."));
         return item;
     }
 
@@ -307,7 +312,12 @@ public final class VentanaPrincipal extends JFrame
                 BorderFactory.createEmptyBorder(4, 8, 4, 8)));
         barra.add(new JLabel("Usuario: " + usuario.getUsername() + "   |   Rol: " + usuario.getRol()), BorderLayout.WEST);
         barra.add(lblMensaje, BorderLayout.CENTER);
-        barra.add(lblReloj, BorderLayout.EAST);
+        JPanel derecha = new JPanel(new BorderLayout(16, 0));
+        derecha.setOpaque(false);
+        derecha.add(lblBaseDatos, BorderLayout.WEST);
+        derecha.add(lblReloj, BorderLayout.EAST);
+        barra.add(derecha, BorderLayout.EAST);
+        actualizarEstadoBD();
 
         limpiarMensaje.setRepeats(false);
         actualizarReloj();
@@ -337,6 +347,7 @@ public final class VentanaPrincipal extends JFrame
         {
             return;
         }
+        gestor.desconectar();
         dispose();
         System.exit(0);
     }
@@ -345,12 +356,13 @@ public final class VentanaPrincipal extends JFrame
     // Archivo (HU-13)
     // ------------------------------------------------------------------
 
-    /** Guarda todo en el respaldo .dat. */
+    /** Guarda en el respaldo .dat y, si hay conexión, en la base de datos. */
     private boolean guardarTodo()
     {
         try
         {
             mostrarMensaje(gestor.guardarTodo(gimnasio));
+            actualizarEstadoBD();
             return true;
         }
         catch (PersistenciaException e)
@@ -480,6 +492,71 @@ public final class VentanaPrincipal extends JFrame
         {
             JOptionPane.showMessageDialog(this, e.getMessage(), "Pagos registrados", JOptionPane.ERROR_MESSAGE);
         }
+    }
+
+    // ------------------------------------------------------------------
+    // Base de datos (HU-14)
+    // ------------------------------------------------------------------
+
+    private void conectarBD()
+    {
+        if (gestor.conectar())
+        {
+            mostrarMensaje("Conectado a la base de datos.");
+        }
+        else
+        {
+            JOptionPane.showMessageDialog(this, "No se pudo conectar a la base de datos.\n" + gestor.getUltimoError()
+                    + "\n\nSe sigue trabajando con el respaldo .dat.", "Base de datos", JOptionPane.WARNING_MESSAGE);
+        }
+        actualizarEstadoBD();
+    }
+
+    private void sincronizarBD()
+    {
+        try
+        {
+            gestor.sincronizarBD(gimnasio);
+            mostrarMensaje("Base de datos sincronizada: " + gimnasio.listarMiembros().size() + " miembros, "
+                    + gimnasio.getPagos().size() + " pagos.");
+        }
+        catch (PersistenciaException e)
+        {
+            JOptionPane.showMessageDialog(this, e.getMessage(), "Sincronizar", JOptionPane.ERROR_MESSAGE);
+        }
+        actualizarEstadoBD();
+    }
+
+    private void cargarDesdeBD()
+    {
+        if (!confirmar("Cargar desde la base de datos",
+                "Se reemplazarán los datos actuales por los de la base de datos.\n¿Desea continuar?"))
+        {
+            return;
+        }
+        try
+        {
+            gimnasio.reemplazarDatos(gestor.cargarDesdeBD());
+            refrescarPestanas();
+            mostrarMensaje("Datos cargados desde la base de datos: " + gimnasio.listarMiembros().size()
+                    + " miembros, " + gimnasio.getPagos().size() + " pagos.");
+        }
+        catch (PersistenciaException e)
+        {
+            JOptionPane.showMessageDialog(this, e.getMessage(), "Cargar desde la base de datos", JOptionPane.ERROR_MESSAGE);
+        }
+        actualizarEstadoBD();
+    }
+
+    private void actualizarEstadoBD()
+    {
+        if (gestor == null)
+        {
+            return;
+        }
+        boolean conectado = gestor.isConectado();
+        lblBaseDatos.setText(conectado ? "BD: conectada" : "BD: sin conexión (.dat)");
+        lblBaseDatos.setForeground(conectado ? new Color(0, 120, 50) : new Color(170, 90, 0));
     }
 
     // ------------------------------------------------------------------

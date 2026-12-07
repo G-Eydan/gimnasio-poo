@@ -313,4 +313,19 @@ public class PersistenciaBD implements Persistencia
             }
         }
     }
+
+    /** @return true si la base de datos no tiene ningún miembro ni pago guardado */
+    public boolean estaVacia() throws PersistenciaException
+    {
+        Connection conn = ConexionBD.getInstancia().getConexion();
+        try(Statement st = conn.createStatement();
+            java.sql.ResultSet rs = st.executeQuery("SELECT (SELECT COUNT(*) FROM miembro) + (SELECT COUNT(*) FROM pago)"))
+        {
+            return !rs.next() || rs.getInt(1) == 0;
+        }
+        catch(SQLException e)
+        {
+            throw new PersistenciaException("No se pudo consultar la base de datos: " + e.getMessage(), e);
+        }
+    }
 }
