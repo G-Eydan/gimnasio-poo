@@ -1,16 +1,24 @@
 package gympro.servicio;
 
+import gympro.modelo.enums.EstadoInscripcion;
+import gympro.modelo.membresia.Membresia;
 import gympro.modelo.membresia.Pago;
+import gympro.modelo.persona.Miembro;
 
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
- * Reportes del administrador (HU-10): ingresos entre dos fechas, ingresos por mes y la
- * matriz de 12 meses × 3 tipos de plan. Solo lee los datos de {@link Gimnasio}; no modifica nada.
+ * Reportes del administrador (HU-10 y HU-11): ingresos entre dos fechas, ingresos por mes,
+ * la matriz de 12 meses × 3 tipos de plan, los planes más solicitados y las cifras del
+ * dashboard. Solo lee los datos de {@link Gimnasio}; no modifica nada.
  *
  * @author I2
  */
@@ -21,6 +29,8 @@ public class ServicioReportes
     /** Nombres cortos de los meses para tablas y gráficos. */
     public static final String[] MESES = {"Ene", "Feb", "Mar", "Abr", "May", "Jun",
             "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"};
+    /** Días de anticipación con que una membresía se considera «por vencer». */
+    public static final int DIAS_POR_VENCER = 7;
 
     private static final DateTimeFormatter FORMATO = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
@@ -115,11 +125,76 @@ public class ServicioReportes
     }
 
     // ------------------------------------------------------------------
+    // HU-11: planes más solicitados
+    // ------------------------------------------------------------------
+
+    /**
+     * Cuenta cuántas membresías se contrataron de cada plan (por nombre) con un
+     * {@link HashMap} y devuelve el ranking de mayor a menor.
+     *
+     * @return mapa ordenado: nombre del plan → cantidad de membresías
+     */
+    public LinkedHashMap<String, Integer> planesMasSolicitados()
+    {
+        HashMap<String, Integer> conteo = new HashMap<>();
+        for(Membresia m : gimnasio.getMembresias())
+        {
+            String plan = m.getPlan().getNombre();
+            conteo.put(plan, conteo.getOrDefault(plan, 0) + 1);
+        }
+
+        List<Map.Entry<String, Integer>> entradas = new ArrayList<>(conteo.entrySet());
+        entradas.sort((a, b) -> b.getValue() != a.getValue().intValue()
+                ? Integer.compare(b.getValue(), a.getValue())
+                : a.getKey().compareTo(b.getKey()));
+
+        LinkedHashMap<String, Integer> ranking = new LinkedHashMap<>();
+        for(Map.Entry<String, Integer> e : entradas) ranking.put(e.getKey(), e.getValue());
+        return ranking;
+    }
+
+    /** Porcentaje (0-100) que representa {@code cantidad} sobre el total del ranking. */
+    public static double porcentaje(int cantidad, Map<String, Integer> ranking)
+    {
+        int total = 0;
+        for(int v : ranking.values()) total += v;
+        return total == 0 ? 0 : cantidad * 100.0 / total;
+    }
+
+    // ------------------------------------------------------------------
+    // Dashboard
+    // ------------------------------------------------------------------
+
+    /** Miembros (no dados de baja) con membresía activa hoy. */
+    public int contarMiembrosActivos(LocalDate hoy)
+    {
+        return gimnasio.listarMiembrosActivos(hoy).size();
+    }
+
+    /** Miembros cuyo estado de inscripción hoy es el indicado (por ejemplo, POR_VENCER). */
+    public int contarPorEstado(EstadoInscripcion estado, LocalDate hoy)
+    {
+        int n = 0;
+        for(Miembro m : gimnasio.listarMiembros())
+        {
+            if(m.isActivo() && m.getEstadoInscripcion(hoy) == estado) n++;
+        }
+        return n;
+    }
+
+    /** Membresías que vencen en los próximos {@link #DIAS_POR_VENCER} días. */
+    public int contarPorVencer(LocalDate hoy)
+    {
+        return gimnasio.getMembresiasProximasAVencer(DIAS_POR_VENCER, hoy).size();
+    }
+
+    // ------------------------------------------------------------------
     // Texto exportable (.txt)
     // ------------------------------------------------------------------
 
     /**
-     * Reporte de texto con los pagos entre dos fechas y la matriz del año de {@code hasta}. Se guarda en un .txt desde la pestaña Reportes.
+     * Reporte de texto con los pagos entre dos fechas, la matriz del año de {@code hasta}
+     * y el ranking de planes. Se guarda en un .txt desde la pestaña Reportes.
      */
     public String generarReporteIngresos(LocalDate desde, LocalDate hasta)
     {
@@ -154,6 +229,14 @@ public class ServicioReportes
         sb.append(String.format(Locale.US, "%-5s %12.2f %12.2f %12.2f %12.2f%n", "Total",
                 totales[0], totales[1], totales[2], totalFila(totales)));
 
+        LinkedHashMap<String, Integer> ranking = planesMasSolicitados();
+        sb.append('\n').append("PLANES MÁS SOLICITADOS\n");
+        int puesto = 1;
+        for(Map.Entry<String, Integer> e : ranking.entrySet())
+        {
+            sb.append(String.format(Locale.US, "%d. %-20s %4d  (%.1f %%)%n", puesto++, e.getKey(), e.getValue(),
+                    porcentaje(e.getValue(), ranking)));
+        }
         sb.append(linea).append('\n');
         return sb.toString();
     }
