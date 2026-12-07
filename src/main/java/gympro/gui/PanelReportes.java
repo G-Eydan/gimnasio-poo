@@ -34,15 +34,18 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.Map;
 
 /**
- * Pestaña «Reportes» del administrador (HU-10). Tiene dos secciones:
+ * Pestaña «Reportes» del administrador (HU-10 y HU-11). Tiene tres secciones:
  * <ol>
  *   <li><b>Ingresos del periodo</b>: dos {@link JSpinner} de fecha, la tabla de pagos
  *       entre esas fechas y el total.</li>
  *   <li><b>Por mes y tipo de plan</b>: la matriz de 12 meses × 3 tipos de plan con
  *       totales y el gráfico de barras de los ingresos de cada mes.</li>
+ *   <li><b>Planes más solicitados</b>: el ranking con porcentaje y su gráfico.</li>
  * </ol>
  * El botón «Exportar .txt» guarda el reporte con un {@link JFileChooser}.
  *
@@ -64,7 +67,9 @@ public final class PanelReportes extends JPanel implements Actualizable
 
     private final DefaultTableModel modeloPagos = modeloSoloLectura("Código", "Fecha", "Miembro", "Plan", "Método", "Total (S/)");
     private final DefaultTableModel modeloMatriz = modeloSoloLectura("Mes", "Mensual", "Trimestral", "Anual", "Total");
+    private final DefaultTableModel modeloRanking = modeloSoloLectura("Puesto", "Plan", "Membresías", "Porcentaje");
     private final GraficoBarras graficoMeses = new GraficoBarras("Ingresos por mes", "S/ ");
+    private final GraficoBarras graficoPlanes = new GraficoBarras("Planes más solicitados", "");
 
     public PanelReportes(Gimnasio gimnasio)
     {
@@ -76,17 +81,19 @@ public final class PanelReportes extends JPanel implements Actualizable
         JTabbedPane secciones = new JTabbedPane();
         secciones.addTab("Ingresos del periodo", crearSeccionPeriodo());
         secciones.addTab("Por mes y tipo de plan", crearSeccionMatriz());
+        secciones.addTab("Planes más solicitados", crearSeccionPlanes());
         add(secciones, BorderLayout.CENTER);
 
         actualizar();
     }
 
-    /** Vuelve a calcular las secciones con los datos actuales. */
+    /** Vuelve a calcular las tres secciones con los datos actuales. */
     @Override
     public void actualizar()
     {
         consultarPeriodo(false);
         actualizarMatriz();
+        actualizarRanking();
     }
 
     // ------------------------------------------------------------------
@@ -156,6 +163,23 @@ public final class PanelReportes extends JPanel implements Actualizable
         return panel;
     }
 
+    private JPanel crearSeccionPlanes()
+    {
+        JTable tabla = new JTable(modeloRanking);
+        tabla.setFillsViewportHeight(true);
+        alinearDerecha(tabla, 2);
+        alinearDerecha(tabla, 3);
+
+        JSplitPane division = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, new JScrollPane(tabla), graficoPlanes);
+        division.setResizeWeight(0.42);
+        division.setBorder(null);
+
+        JPanel panel = new JPanel(new BorderLayout());
+        panel.setBorder(BorderFactory.createEmptyBorder(6, 6, 6, 6));
+        panel.add(division, BorderLayout.CENTER);
+        return panel;
+    }
+
     // ------------------------------------------------------------------
     // Datos
     // ------------------------------------------------------------------
@@ -204,6 +228,24 @@ public final class PanelReportes extends JPanel implements Actualizable
                 dinero(ServicioReportes.totalFila(totales))});
         graficoMeses.setTitulo("Ingresos por mes - " + anio);
         graficoMeses.setDatos(ServicioReportes.MESES, porMes);
+    }
+
+    private void actualizarRanking()
+    {
+        LinkedHashMap<String, Integer> ranking = reportes.planesMasSolicitados();
+        modeloRanking.setRowCount(0);
+        String[] nombres = new String[ranking.size()];
+        double[] cantidades = new double[ranking.size()];
+        int i = 0;
+        for(Map.Entry<String, Integer> e : ranking.entrySet())
+        {
+            modeloRanking.addRow(new Object[]{i + 1, e.getKey(), e.getValue(),
+                    String.format(Locale.US, "%.1f %%", ServicioReportes.porcentaje(e.getValue(), ranking))});
+            nombres[i] = e.getKey();
+            cantidades[i] = e.getValue();
+            i++;
+        }
+        graficoPlanes.setDatos(nombres, cantidades);
     }
 
     /** Guarda el reporte del periodo elegido en un .txt (carpeta {@code reportes/} por defecto). */
