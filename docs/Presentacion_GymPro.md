@@ -108,7 +108,7 @@ Este archivo tiene el contenido de las **12 diapositivas** (título, texto e ima
 
 ## Pendientes para el ensayo del domingo 06/12
 
-- [ ] Pasar estas 12 diapositivas a PowerPoint o Google Slides con las capturas indicadas.
+- [x] Pasar estas 12 diapositivas a PowerPoint con las capturas indicadas: `docs/Presentacion_GymPro.pptx` (notas del expositor en cada diapositiva).
 - [ ] Ensayo completo cronometrado (meta: 15 min).
 - [ ] Grabar el video de respaldo de la demo (ambos).
 - [ ] Probar el programa en la computadora de la presentación.
