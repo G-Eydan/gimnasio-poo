@@ -1,5 +1,7 @@
 package gympro.gui;
 
+import gympro.excepciones.PersistenciaException;
+import gympro.persistencia.DocumentosTexto;
 import gympro.excepciones.DatosInvalidosException;
 import gympro.excepciones.MiembroNoEncontradoException;
 import gympro.excepciones.RutinaLlenaException;
@@ -82,6 +84,7 @@ public final class PanelRutinas extends JPanel implements Actualizable
     private final JButton btnAgregar = new JButton("Agregar");
     private final JButton btnQuitar = new JButton("Quitar");
     private final JButton btnOrdenar = new JButton("Ordenar por día");
+    private final JButton btnExportar = new JButton("Exportar rutina");
 
     public PanelRutinas(Gimnasio gimnasio)
     {
@@ -249,9 +252,8 @@ public final class PanelRutinas extends JPanel implements Actualizable
         btnAgregar.addActionListener(e -> agregarEjercicio());
         btnQuitar.addActionListener(e -> quitarEjercicio());
         btnOrdenar.addActionListener(e -> ordenarPorDia());
-        JButton btnExportar = new JButton("Exportar .txt");
-        btnExportar.setEnabled(false);
-        btnExportar.setToolTipText("Disponible en el Sprint 4 (HU-15)");
+        btnExportar.addActionListener(e -> exportarRutina());
+        btnExportar.setToolTipText("Guarda la rutina en reportes/rutina_<código>.txt (HU-15)");
 
         JPanel datos = new JPanel(new GridLayout(0, 2, 6, 4));
         datos.add(new JLabel("Día:"));
@@ -308,6 +310,22 @@ public final class PanelRutinas extends JPanel implements Actualizable
         btnAgregar.setEnabled(r != null && !r.estaLlena());
         btnQuitar.setEnabled(r != null && tablaRutina.getSelectedRow() >= 0);
         btnOrdenar.setEnabled(r != null && r.getNumDetalles() > 1);
+        btnExportar.setEnabled(r != null);
+    }
+
+    /** Guarda la rutina actual del miembro en un .txt legible (HU-15). */
+    private void exportarRutina()
+    {
+        try
+        {
+            String ruta = DocumentosTexto.guardarRutina(rutinaActual());
+            JOptionPane.showMessageDialog(this, "Rutina exportada a " + ruta, "Exportar rutina",
+                    JOptionPane.INFORMATION_MESSAGE);
+        }
+        catch (PersistenciaException e)
+        {
+            JOptionPane.showMessageDialog(this, e.getMessage(), "Exportar rutina", JOptionPane.ERROR_MESSAGE);
+        }
     }
 
     /** Agrega el ejercicio del catálogo con los valores de los spinners. */
